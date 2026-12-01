@@ -36,7 +36,7 @@ if (plugin.id !== pluginId || plugin.version !== version) {
 
 const marketUrl =
   process.env.PLUGIN_MARKET_URL ??
-  "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/main/dist/plugins.json"
+  "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/index/plugins.json"
 const response = await fetch(marketUrl, {
   cache: "no-store",
   signal: AbortSignal.timeout(30_000),
