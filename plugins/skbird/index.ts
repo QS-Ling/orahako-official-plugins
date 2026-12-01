@@ -33,6 +33,26 @@ import { SkbirdSettingsPage, type SkbirdSettingsInject } from "./pages/settings"
 
 export const SKBIRD_PLUGIN_ID = "orahako.skbird"
 
+interface RefreshChannel {
+  register(handler: () => Promise<void>): () => void
+  trigger(): Promise<void>
+}
+
+function createRefreshChannel(): RefreshChannel {
+  let current: (() => Promise<void>) | null = null
+  return {
+    register(handler) {
+      current = handler
+      return () => {
+        if (current === handler) current = null
+      }
+    },
+    async trigger() {
+      await current?.()
+    },
+  }
+}
+
 export type {
   SkbirdConfigStoreInstance,
   SkbirdHeaderActionInject,
@@ -55,6 +75,10 @@ export default definePlugin({
     const configStore: SkbirdConfigStoreInstance = skbirdConfigStore.create(storage)
     const unread = createObservableSource(0)
     const feedState = createSkbirdFeedStateStore()
+    const indexRefresh = createRefreshChannel()
+    const threadRefresh = createRefreshChannel()
+    const messagesRefresh = createRefreshChannel()
+    const meRefresh = createRefreshChannel()
 
     const getClient = (): SkbirdClient | null => {
       const config = configStore.source.getSnapshot()
@@ -99,6 +123,7 @@ export default definePlugin({
         requiresProvider: false,
         dictionary: skbirdDictionary,
         store: configStore,
+        ...({ pullRefresh: { onRefresh: () => indexRefresh.trigger() } } as Record<string, unknown>),
         inject: (): SkbirdIndexInject => ({
           hooks: {
             hydrated: configStore.hydrated,
@@ -112,6 +137,7 @@ export default definePlugin({
           writeFeedState: (identity: SkbirdFeedIdentity, snapshot: SkbirdFeedSnapshot) =>
             feedState.write(identity, snapshot),
           refreshUnread,
+          registerRefresh: indexRefresh.register,
         }),
       },
       SkbirdIndexPage
@@ -125,6 +151,7 @@ export default definePlugin({
         requiresProvider: false,
         dictionary: skbirdDictionary,
         store: configStore,
+        ...({ pullRefresh: { onRefresh: () => threadRefresh.trigger() } } as Record<string, unknown>),
         inject: (): SkbirdThreadInject => ({
           hooks: {
             hydrated: configStore.hydrated,
@@ -139,6 +166,7 @@ export default definePlugin({
               .read({ token, deviceId, alias })
               ?.threads.find((thread) => thread.threadId === id)
           },
+          registerRefresh: threadRefresh.register,
         }),
       },
       SkbirdThreadPage
@@ -152,6 +180,10 @@ export default definePlugin({
         requiresProvider: false,
         dictionary: skbirdDictionary,
         store: configStore,
+        ...({ pullRefresh: { onRefresh: () => messagesRefresh.trigger() } } as Record<
+          string,
+          unknown
+        >),
         inject: (): SkbirdMessagesInject => ({
           hooks: {
             hydrated: configStore.hydrated,
@@ -160,6 +192,7 @@ export default definePlugin({
           media,
           setUnread: (count) => unread.set(count),
           openSettings: () => openPage("settings"),
+          registerRefresh: messagesRefresh.register,
         }),
       },
       SkbirdMessagesPage
@@ -173,6 +206,7 @@ export default definePlugin({
         requiresProvider: false,
         dictionary: skbirdDictionary,
         store: configStore,
+        ...({ pullRefresh: { onRefresh: () => meRefresh.trigger() } } as Record<string, unknown>),
         inject: (): SkbirdMeInject => ({
           hooks: {
             hydrated: configStore.hydrated,
@@ -180,6 +214,7 @@ export default definePlugin({
           getClient,
           media,
           openSettings: () => openPage("settings"),
+          registerRefresh: meRefresh.register,
         }),
       },
       SkbirdMePage
@@ -240,8 +275,8 @@ export default definePlugin({
       order: 20,
     })
 
-    slots.inject("shell.header.actions", (slotCtx) =>
-      slotCtx.slots.register(
+    slots.inject("shell.header.actions", () =>
+      slots.register(
         {
           id: "skbird-header-actions",
           slot: "shell.header.actions",

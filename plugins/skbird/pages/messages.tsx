@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { RefreshCw } from "lucide-react"
 import type {
   DerivedComponentProps,
   ObservableSource,
@@ -9,9 +10,11 @@ import {
   Card,
   CardContent,
   Empty,
+  EmptyContent,
   EmptyHeader,
   EmptyTitle,
-  Skeleton,
+  LoadingCards,
+  SettingsSection,
 } from "@orahako/ui-primitives"
 import {
   SKBIRD_ERRNO_TOKEN_INVALID,
@@ -33,6 +36,7 @@ export interface SkbirdMessagesInject {
   readonly media: SkbirdMediaAccess
   readonly setUnread: (count: number) => void
   readonly openSettings: () => void
+  readonly registerRefresh: (handler: () => Promise<void>) => () => void
 }
 
 export type SkbirdMessagesPageProps = DerivedComponentProps<
@@ -44,7 +48,8 @@ export type SkbirdMessagesPageProps = DerivedComponentProps<
 >
 
 export const SkbirdMessagesPage: SlotComponent<SkbirdMessagesPageProps> = (props) => {
-  const { t, useStore, useHydrated, getClient, media, setUnread, openSettings } = props
+  const { t, useStore, useHydrated, getClient, media, setUnread, openSettings, registerRefresh } =
+    props
   const token = useStore((state) => state.token)
   const hasHydrated = useHydrated()
 
@@ -62,6 +67,7 @@ export const SkbirdMessagesPage: SlotComponent<SkbirdMessagesPageProps> = (props
       const client = getClient()
       if (!client || busyRef.current) return
       busyRef.current = true
+      if (!append) setError(null)
       if (append) setLoadingMore(true)
       else setLoading(true)
       try {
@@ -89,55 +95,66 @@ export const SkbirdMessagesPage: SlotComponent<SkbirdMessagesPageProps> = (props
 
   const sentinelRef = useLoadMoreSentinel(() => void load(true), hasMore && !loading && !error)
 
-  useEffect(() => {
+  const refreshMessages = useCallback(async () => {
     const client = getClient()
-    if (!hasHydrated || !client) return
-    void load(false)
-    client
-      .unreadNum()
-      .then((value) => {
-        setUnreadState(value)
-        setUnread(value.count + value.imCount)
-      })
-      .catch(() => {})
-  }, [hasHydrated, token, load, setUnread, getClient])
+    if (!client) return
+    await Promise.all([
+      load(false),
+      client
+        .unreadNum()
+        .then((value) => {
+          setUnreadState(value)
+          setUnread(value.count + value.imCount)
+        })
+        .catch(() => {}),
+    ])
+  }, [getClient, load, setUnread])
+
+  useEffect(() => {
+    if (!hasHydrated || !token) return
+    void refreshMessages()
+  }, [hasHydrated, token, refreshMessages])
+
+  useEffect(() => registerRefresh(refreshMessages), [registerRefresh, refreshMessages])
 
   if (hasHydrated && !token) {
     return (
-      <div className="p-4">
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("skbird.noToken")}</EmptyTitle>
-          </EmptyHeader>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("skbird.noToken")}</EmptyTitle>
+        </EmptyHeader>
+        <EmptyContent className="flex-row justify-center">
           <Button onClick={() => openSettings()}>{t("skbird.goSettings")}</Button>
-        </Empty>
-      </div>
+        </EmptyContent>
+      </Empty>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex flex-col gap-5">
       {unread ? (
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <Card>
-            <CardContent className="p-3">
-              <div className="text-lg font-semibold">{unread.count}</div>
-              <div className="text-xs text-muted-foreground">{t("skbird.unreadSection")}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3">
-              <div className="text-lg font-semibold">{unread.imCount}</div>
-              <div className="text-xs text-muted-foreground">{t("skbird.imCountLabel")}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3">
-              <div className="text-lg font-semibold">{unread.markCount}</div>
-              <div className="text-xs text-muted-foreground">{t("skbird.markUpdatesLabel")}</div>
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardContent className="grid grid-cols-3 divide-x divide-border/60 py-4 text-center">
+            <div className="flex flex-col gap-0.5 px-2">
+              <span className="text-xl leading-tight font-semibold text-foreground tabular-nums">
+                {unread.count}
+              </span>
+              <span className="text-xs text-muted-foreground">{t("skbird.unreadSection")}</span>
+            </div>
+            <div className="flex flex-col gap-0.5 px-2">
+              <span className="text-xl leading-tight font-semibold text-foreground tabular-nums">
+                {unread.imCount}
+              </span>
+              <span className="text-xs text-muted-foreground">{t("skbird.imCountLabel")}</span>
+            </div>
+            <div className="flex flex-col gap-0.5 px-2">
+              <span className="text-xl leading-tight font-semibold text-foreground tabular-nums">
+                {unread.markCount}
+              </span>
+              <span className="text-xs text-muted-foreground">{t("skbird.markUpdatesLabel")}</span>
+            </div>
+          </CardContent>
+        </Card>
       ) : null}
 
       {error ? (
@@ -145,13 +162,18 @@ export const SkbirdMessagesPage: SlotComponent<SkbirdMessagesPageProps> = (props
           <EmptyHeader>
             <EmptyTitle>{error}</EmptyTitle>
           </EmptyHeader>
+          <EmptyContent className="flex-row justify-center gap-2">
+            <Button type="button" variant="outline" onClick={() => void load(false)}>
+              <RefreshCw data-icon="inline-start" />
+              {t("skbird.retry")}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => openSettings()}>
+              {t("skbird.goSettings")}
+            </Button>
+          </EmptyContent>
         </Empty>
       ) : loading ? (
-        <div className="flex flex-col gap-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-16 w-full" />
-          ))}
-        </div>
+        <LoadingCards count={4} className="h-20" />
       ) : messages.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -160,35 +182,39 @@ export const SkbirdMessagesPage: SlotComponent<SkbirdMessagesPageProps> = (props
         </Empty>
       ) : (
         <>
-          <div className="flex flex-col gap-2">
-            {messages.map((m, i) => (
-              <Card key={m.id || i}>
-                <CardContent className="flex gap-3 p-3">
+          <SettingsSection title={t("skbird.messagesListTitle")}>
+            <div className="divide-y divide-border/60 overflow-hidden rounded-2xl bg-card ring-1 ring-border/60">
+              {messages.map((m, i) => (
+                <div key={m.id || i} className="flex gap-3 px-4 py-3.5">
                   {m.avatarUrl ? (
                     <SkbirdImage
                       media={media}
                       t={t}
                       url={skbirdImageUrl(m.avatarUrl, { w: 64, h: 64 })}
                       alt={m.nickname}
-                      className="size-9 shrink-0 rounded-full object-cover"
+                      className="size-9 shrink-0 rounded-full object-cover ring-1 ring-border/40"
                     />
                   ) : null}
-                  <div className="flex min-w-0 flex-col gap-0.5">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      {m.nickname ? <span className="truncate">{m.nickname}</span> : null}
-                      <span className="ml-auto shrink-0">{m.timeText}</span>
+                      {m.nickname ? (
+                        <span className="truncate font-medium text-foreground/85">{m.nickname}</span>
+                      ) : null}
+                      <span className="ml-auto shrink-0 tabular-nums">{m.timeText}</span>
                     </div>
-                    {m.title ? <div className="text-sm font-medium">{m.title}</div> : null}
+                    {m.title ? (
+                      <div className="text-sm font-medium text-foreground">{m.title}</div>
+                    ) : null}
                     {m.content ? (
-                      <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
                         {m.content}
                       </p>
                     ) : null}
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                </div>
+              ))}
+            </div>
+          </SettingsSection>
           <div ref={sentinelRef} className="h-1" />
           {loadingMore ? (
             <p className="py-2 text-center text-xs text-muted-foreground">

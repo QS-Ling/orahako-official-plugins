@@ -10,10 +10,12 @@ import {
   Badge,
   Button,
   Empty,
+  EmptyContent,
   EmptyHeader,
   EmptyTitle,
-  Separator,
-  Skeleton,
+  LoadingCards,
+  SettingsSection,
+  cn,
 } from "@orahako/ui-primitives"
 import {
   SKBIRD_ERRNO_TOKEN_INVALID,
@@ -36,6 +38,7 @@ export interface SkbirdThreadInject {
   readonly media: SkbirdMediaAccess
   readonly openSettings: () => void
   readonly readThreadSnapshot: (id: string) => SkbirdThread | undefined
+  readonly registerRefresh: (handler: () => Promise<void>) => () => void
 }
 
 export type SkbirdThreadPageProps = DerivedComponentProps<
@@ -56,6 +59,7 @@ export const SkbirdThreadPage: SlotComponent<SkbirdThreadPageProps> = (props) =>
     media,
     openSettings,
     readThreadSnapshot,
+    registerRefresh,
   } = props
   const token = useStore((state) => state.token)
   const hasHydrated = useHydrated()
@@ -70,7 +74,7 @@ export const SkbirdThreadPage: SlotComponent<SkbirdThreadPageProps> = (props) =>
   const [likePending, setLikePending] = useState(false)
   const [markPending, setMarkPending] = useState(false)
 
-  useEffect(() => {
+  const loadThread = useCallback(async () => {
     const client = getClient()
     if (!id || !hasHydrated) return
     if (!client) {
@@ -78,38 +82,33 @@ export const SkbirdThreadPage: SlotComponent<SkbirdThreadPageProps> = (props) =>
       return
     }
     const cachedThread = readThreadSnapshot(id)
-    let cancelled = false
-    client
-      .thread(id)
-      .then((d) => {
-        if (cancelled) return
-        const detailThread = cachedThread ? mergeSkbirdThread(d.thread, cachedThread) : d.thread
-        setThread(detailThread)
-        // 评论签名随详情签发；认证帖评论同样可读。
-        // 评论失败不拖垮详情：降级为无评论。
-        client
-          .comments(id, d.commentSign)
-          .then((list) => {
-            if (!cancelled) setComments(list)
-          })
-          .catch(() => {
-            if (!cancelled) setComments([])
-          })
-      })
-      .catch((e) => {
-        if (cancelled) return
-        setError(
-          e instanceof SkbirdError && e.errno === SKBIRD_ERRNO_TOKEN_INVALID
-            ? t("skbird.tokenExpired")
-            : t("skbird.loadFailed", {
-                message: e instanceof Error ? e.message : String(e),
-              })
-        )
-      })
-    return () => {
-      cancelled = true
+    setError(null)
+    try {
+      const d = await client.thread(id)
+      const detailThread = cachedThread ? mergeSkbirdThread(d.thread, cachedThread) : d.thread
+      setThread(detailThread)
+      try {
+        const list = await client.comments(id, d.commentSign)
+        setComments(list)
+      } catch {
+        setComments([])
+      }
+    } catch (e) {
+      setError(
+        e instanceof SkbirdError && e.errno === SKBIRD_ERRNO_TOKEN_INVALID
+          ? t("skbird.tokenExpired")
+          : t("skbird.loadFailed", {
+              message: e instanceof Error ? e.message : String(e),
+            })
+      )
     }
   }, [id, t, hasHydrated, getClient, readThreadSnapshot])
+
+  useEffect(() => {
+    void loadThread()
+  }, [loadThread])
+
+  useEffect(() => registerRefresh(loadThread), [registerRefresh, loadThread])
 
   const handleUnlock = useCallback(async () => {
     const client = getClient()
@@ -178,37 +177,37 @@ export const SkbirdThreadPage: SlotComponent<SkbirdThreadPageProps> = (props) =>
 
   if (hasHydrated && !token) {
     return (
-      <div className="p-4">
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("skbird.noToken")}</EmptyTitle>
-          </EmptyHeader>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("skbird.noToken")}</EmptyTitle>
+        </EmptyHeader>
+        <EmptyContent className="flex-row justify-center">
           <Button onClick={() => openSettings()}>{t("skbird.goSettings")}</Button>
-        </Empty>
-      </div>
+        </EmptyContent>
+      </Empty>
     )
   }
 
   if (error) {
     return (
-      <div className="p-4">
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{error}</EmptyTitle>
-          </EmptyHeader>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{error}</EmptyTitle>
+        </EmptyHeader>
+        <EmptyContent className="flex-row justify-center">
           <Button variant="outline" onClick={() => openSettings()}>
             {t("skbird.goSettings")}
           </Button>
-        </Empty>
-      </div>
+        </EmptyContent>
+      </Empty>
     )
   }
 
   if (!thread) {
     return (
-      <div className="flex flex-col gap-3 p-4">
-        <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="h-40 w-full" />
+      <div className="flex flex-col gap-4">
+        <LoadingCards count={1} className="h-44" />
+        <LoadingCards count={2} className="h-20" />
       </div>
     )
   }
@@ -218,44 +217,63 @@ export const SkbirdThreadPage: SlotComponent<SkbirdThreadPageProps> = (props) =>
   const hidden = cert && !display.title && !display.content
 
   return (
-    <div className="flex flex-col gap-4 p-4 max-sm:px-2">
-      <div className="flex flex-col gap-3 sm:rounded-xl sm:bg-card sm:p-4 sm:text-sm sm:text-card-foreground sm:ring-1 sm:ring-foreground/10">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3.5 rounded-2xl bg-card p-4 text-card-foreground ring-1 ring-border/60">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {thread.avatarUrl ? (
             <SkbirdImage
               media={media}
               t={t}
               url={skbirdImageUrl(thread.avatarUrl, { w: 64, h: 64 })}
               alt={thread.nickname}
-              className="size-6 shrink-0 rounded-full object-cover"
+              className="size-7 shrink-0 rounded-full object-cover ring-1 ring-border/40"
             />
           ) : null}
-          <span className="truncate">{thread.nickname}</span>
-          {thread.userLevelTitle ? <Badge variant="outline">{thread.userLevelTitle}</Badge> : null}
-          <span className="ml-auto shrink-0 text-xs">{thread.postTimeText}</span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-sm font-medium text-foreground">{thread.nickname}</span>
+            {thread.userLevelTitle ? (
+              <>
+                <span aria-hidden="true" className="shrink-0 text-muted-foreground/45">
+                  ·
+                </span>
+                <span className="shrink-0 text-[11px] text-muted-foreground/65">
+                  {thread.userLevelTitle}
+                </span>
+              </>
+            ) : null}
+          </div>
+          <span className="ml-auto shrink-0 tabular-nums">{thread.postTimeText}</span>
         </div>
 
         {hidden ? (
-          <div className="flex flex-col items-start gap-3">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <BadgeCheck className="size-4 shrink-0" />
-              {t("skbird.certHidden")}
+          <div className="flex flex-col items-start gap-3 rounded-xl bg-muted/50 p-3.5">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <BadgeCheck className="size-4 shrink-0 text-primary/80" />
+              <span>{t("skbird.certHidden")}</span>
             </div>
-            <Button onClick={handleUnlock} disabled={unlocking}>
+            <Button size="sm" onClick={handleUnlock} disabled={unlocking}>
               {unlocking ? t("skbird.unlocking") : t("skbird.unlock")}
             </Button>
           </div>
         ) : (
-          <>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg leading-snug font-semibold">{display.title}</h1>
-              {cert ? <Badge variant="secondary">{t("skbird.certBadge")}</Badge> : null}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg leading-snug font-semibold text-foreground">
+                {display.title}
+              </h1>
+              {cert ? (
+                <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                  {t("skbird.certBadge")}
+                </Badge>
+              ) : null}
             </div>
             {unlocked ? (
               <p className="text-xs text-muted-foreground">{t("skbird.unlockedFromMark")}</p>
             ) : null}
-            <p className="text-sm leading-relaxed whitespace-pre-wrap">{display.content}</p>
-          </>
+            <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">
+              {display.content}
+            </p>
+          </div>
         )}
 
         {display.imgPaths.length > 0 ? (
@@ -268,57 +286,70 @@ export const SkbirdThreadPage: SlotComponent<SkbirdThreadPageProps> = (props) =>
                 url={skbirdImageUrl(p, { w: 200, h: 200 })}
                 zoomUrl={skbirdImageUrl(p, "original")}
                 alt=""
-                className="size-25 rounded-md object-cover"
+                className="size-24 rounded-xl object-cover ring-1 ring-border/40"
                 zoomable
               />
             ))}
           </div>
         ) : null}
 
-        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          {thread.cateName ? <span>{thread.cateName}</span> : null}
+        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground tabular-nums">
           <button
             type="button"
             onClick={handleLike}
             disabled={likePending}
-            className={`inline-flex items-center gap-1 ${thread.likeHas ? "text-primary" : ""}`}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors",
+              thread.likeHas
+                ? "bg-primary/10 font-medium text-primary"
+                : "bg-muted/60 text-muted-foreground hover:bg-muted"
+            )}
           >
-            <ThumbsUp className="size-4" />
+            <ThumbsUp className="size-3.5" />
             {thread.likeCount}
           </button>
           <button
             type="button"
             onClick={handleMark}
             disabled={markPending}
-            className={`inline-flex items-center gap-1 ${thread.markHas ? "text-primary" : ""}`}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors",
+              thread.markHas
+                ? "bg-primary/10 font-medium text-primary"
+                : "bg-muted/60 text-muted-foreground hover:bg-muted"
+            )}
           >
-            <Bookmark className="size-4" />
+            <Bookmark className="size-3.5" />
             {thread.markHas ? t("skbird.marked") : t("skbird.mark")}
           </button>
-          <span className="inline-flex items-center gap-1">
-            <MessageSquare className="size-4" />
-            {thread.commentCount}
-          </span>
+          <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+            {thread.cateName ? (
+              <span className="text-muted-foreground/75">#{thread.cateName}</span>
+            ) : null}
+            <span className="inline-flex items-center gap-1">
+              <MessageSquare className="size-3.5" />
+              {thread.commentCount}
+            </span>
+          </div>
         </div>
       </div>
 
-      <Separator />
-      <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground">
-          {t("skbird.commentsTitle")}
-          {thread.commentCount > 0 ? ` (${thread.commentCount})` : ""}
-        </h2>
+      <SettingsSection
+        title={
+          thread.commentCount > 0
+            ? `${t("skbird.commentsTitle")} (${thread.commentCount})`
+            : t("skbird.commentsTitle")
+        }
+      >
         {comments === null ? (
-          <div className="flex flex-col gap-2">
-            {[0, 1].map((i) => (
-              <Skeleton key={i} className="h-14 w-full" />
-            ))}
-          </div>
+          <LoadingCards count={2} className="h-20" />
         ) : comments.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">{t("skbird.noComments")}</p>
+          <div className="rounded-2xl bg-card py-8 text-center text-sm text-muted-foreground ring-1 ring-border/60">
+            {t("skbird.noComments")}
+          </div>
         ) : (
-          <div className="flex flex-col gap-5">
-            {comments.map((c) => (
+          <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border/60">
+            {comments.map((c, idx) => (
               <SkbirdCommentItem
                 media={media}
                 t={t}
@@ -326,11 +357,12 @@ export const SkbirdThreadPage: SlotComponent<SkbirdThreadPageProps> = (props) =>
                 comment={c}
                 threadId={thread.threadId}
                 likeComment={likeComment}
+                showDivider={idx > 0}
               />
             ))}
           </div>
         )}
-      </div>
+      </SettingsSection>
     </div>
   )
 }

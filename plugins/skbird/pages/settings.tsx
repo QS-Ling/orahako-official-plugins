@@ -9,14 +9,12 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
   Input,
+  SettingsSection,
   Textarea,
 } from "@orahako/ui-primitives"
 import { SkbirdClient, type SkbirdConfig, generateDeviceId } from "../client"
@@ -85,54 +83,64 @@ export const SkbirdSettingsPage: SlotComponent<SkbirdSettingsPageProps> = (props
   }
 
   return (
-    <div className="p-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("skbird.settingsTitle")}</CardTitle>
-          <CardDescription>{t("skbird.noTokenHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FieldGroup>
-            <Field>
-              <FieldLabel>{t("skbird.tokenLabel")}</FieldLabel>
-              <Textarea
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="X-Sc-Token"
-                rows={3}
-                autoComplete="off"
-              />
-            </Field>
-            <Field>
-              <FieldLabel>{t("skbird.deviceIdLabel")}</FieldLabel>
-              <Input
-                value={deviceIdInput}
-                onChange={(e) => setDeviceIdInput(e.target.value)}
-                autoComplete="off"
-              />
-            </Field>
-            <Field>
-              <FieldLabel>{t("skbird.aliasLabel")}</FieldLabel>
-              <Input
-                value={aliasInput}
-                onChange={(e) => setAliasInput(e.target.value)}
-                autoComplete="off"
-              />
-              <FieldDescription>{t("skbird.aliasHint")}</FieldDescription>
-            </Field>
-            <div className="flex gap-2">
-              <Button onClick={handleSave}>{t("skbird.save")}</Button>
-              <Button
-                variant="outline"
-                onClick={handleTest}
-                disabled={testing || !tokenInput.trim()}
-              >
-                {t("skbird.testConnection")}
-              </Button>
-            </div>
-          </FieldGroup>
-        </CardContent>
-      </Card>
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
+      <SettingsSection title={t("skbird.accountSection")} description={t("skbird.noTokenHint")}>
+        <Card>
+          <CardContent className="p-4">
+            <FieldGroup>
+              <Field>
+                <FieldLabel>{t("skbird.tokenLabel")}</FieldLabel>
+                <Textarea
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  placeholder="X-Sc-Token"
+                  rows={3}
+                  autoComplete="off"
+                  className="font-mono text-xs"
+                />
+              </Field>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      </SettingsSection>
+
+      <SettingsSection title={t("skbird.clientSection")}>
+        <Card>
+          <CardContent className="p-4">
+            <FieldGroup>
+              <Field>
+                <FieldLabel>{t("skbird.deviceIdLabel")}</FieldLabel>
+                <Input
+                  value={deviceIdInput}
+                  onChange={(e) => setDeviceIdInput(e.target.value)}
+                  autoComplete="off"
+                  className="font-mono text-xs"
+                />
+              </Field>
+              <Field>
+                <FieldLabel>{t("skbird.aliasLabel")}</FieldLabel>
+                <Input
+                  value={aliasInput}
+                  onChange={(e) => setAliasInput(e.target.value)}
+                  autoComplete="off"
+                />
+                <FieldDescription>{t("skbird.aliasHint")}</FieldDescription>
+              </Field>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      </SettingsSection>
+
+      <div className="flex gap-2">
+        <Button onClick={handleSave}>{t("skbird.save")}</Button>
+        <Button
+          variant="outline"
+          onClick={handleTest}
+          disabled={testing || !tokenInput.trim()}
+        >
+          {t("skbird.testConnection")}
+        </Button>
+      </div>
     </div>
   )
 }

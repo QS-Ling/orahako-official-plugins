@@ -1,26 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
-import { Bell, Bird, Search, Settings, User, X } from "lucide-react"
+import { Bell, Bird, RefreshCw, Search, Settings, User, X } from "lucide-react"
 import type {
   DerivedComponentProps,
   ObservableSource,
   SlotComponent,
 } from "@orahako/sdk"
 import {
-  Badge,
   Button,
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
   Input,
+  LoadingCards,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Skeleton,
   Tabs,
+  TabsContent,
   TabsList,
   TabsTrigger,
   cn,
@@ -76,6 +77,7 @@ export interface SkbirdIndexInject {
     snapshot: SkbirdFeedSnapshot
   ) => void
   readonly refreshUnread: () => Promise<void>
+  readonly registerRefresh: (handler: () => Promise<void>) => () => void
 }
 
 export type SkbirdIndexPageProps = DerivedComponentProps<
@@ -99,6 +101,7 @@ export const SkbirdIndexPage: SlotComponent<SkbirdIndexPageProps> = (props) => {
     readFeedState,
     writeFeedState,
     refreshUnread,
+    registerRefresh,
   } = props
   const token = useStore((state) => state.token)
   const deviceId = useStore((state) => state.deviceId)
@@ -423,6 +426,14 @@ export const SkbirdIndexPage: SlotComponent<SkbirdIndexPageProps> = (props) => {
     canLoadMore && !loading && !error
   )
 
+  useEffect(
+    () =>
+      registerRefresh(async () => {
+        await Promise.all([fetchPage(false), refreshUnread()])
+      }),
+    [registerRefresh, fetchPage, refreshUnread]
+  )
+
   const handleLinkClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>, page: string, params?: Record<string, string>) => {
       if (
@@ -443,174 +454,49 @@ export const SkbirdIndexPage: SlotComponent<SkbirdIndexPageProps> = (props) => {
 
   if (hasHydrated && !token) {
     return (
-      <div className="p-4">
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Bird />
-            </EmptyMedia>
-            <EmptyTitle>{t("skbird.noToken")}</EmptyTitle>
-            <EmptyDescription>{t("skbird.noTokenHint")}</EmptyDescription>
-          </EmptyHeader>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Bird />
+          </EmptyMedia>
+          <EmptyTitle>{t("skbird.noToken")}</EmptyTitle>
+          <EmptyDescription>{t("skbird.noTokenHint")}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent className="flex-row justify-center">
           <Button onClick={() => openPage("settings")}>{t("skbird.goSettings")}</Button>
-        </Empty>
-      </div>
+        </EmptyContent>
+      </Empty>
     )
   }
 
-  return (
-    <div className="flex flex-col gap-4 p-4 max-sm:px-2">
-      <div className="flex items-center gap-2">
-        {/* tab 栏：移动端搜索展开时让位 */}
-        <div
-          className={cn(
-            "shrink-0 transition-all duration-300",
-            searchOpen && "max-sm:w-0 max-sm:overflow-hidden max-sm:opacity-0"
-          )}
-        >
-          <Tabs
-            value={submittedWd ? "" : tab}
-            onValueChange={(v) => {
-              setSubmittedWd("")
-              setWd("")
-              setTab(v as FeedTab)
-            }}
-          >
-            <TabsList>
-              <TabsTrigger value="hot">{t("skbird.tabHot")}</TabsTrigger>
-              <TabsTrigger value="latest">{t("skbird.tabLatest")}</TabsTrigger>
-              <TabsTrigger value="top">{t("skbird.tabTop")}</TabsTrigger>
-              <TabsTrigger value="reward">{t("skbird.tabReward")}</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-
-        {/* 移动端默认收起为搜索按钮 */}
-        {!searchOpen && (
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="ml-auto sm:hidden"
-            aria-label={t("skbird.searchPlaceholder")}
-            onClick={() => setSearchOpen(true)}
-          >
-            <Search className="size-4" />
-          </Button>
-        )}
-
-        {/* 搜索表单：桌面端常显；移动端展开时动画占据 tab 栏位置 */}
-        <form
-          className={cn(
-            "flex items-center gap-2 transition-all duration-300",
-            searchOpen
-              ? "max-sm:flex-1"
-              : "max-sm:pointer-events-none max-sm:w-0 max-sm:overflow-hidden max-sm:opacity-0 sm:ml-auto"
-          )}
-          onSubmit={(e) => {
-            e.preventDefault()
-            setSubmittedWd(wd.trim())
-          }}
-        >
-          {wd || submittedWd ? (
-            <Select value={range} onValueChange={setRange}>
-              <SelectTrigger className="w-28 shrink-0" aria-label={t("skbird.rangeAll")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SEARCH_RANGES.map((r) => (
-                  <SelectItem key={r.value} value={r.value}>
-                    {t(r.labelKey)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-          <Input
-            ref={searchInputRef}
-            value={wd}
-            onChange={(e) => setWd(e.target.value)}
-            onBlur={(e) => {
-              // 失焦恢复 tab 栏；焦点在表单内流转（如点提交/筛选）不算失焦
-              if (!wd && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) {
-                setSearchOpen(false)
-              }
-            }}
-            placeholder={t("skbird.searchPlaceholder")}
-            className="w-40 max-sm:min-w-0 max-sm:flex-1 sm:w-56"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            variant="outline"
-            aria-label={t("skbird.searchPlaceholder")}
-          >
-            <Search className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="sm:hidden"
-            aria-label={t("skbird.cancelSearch")}
-            onClick={() => setSearchOpen(false)}
-          >
-            <X className="size-4" />
-          </Button>
-        </form>
-
-        {/* 桌面功能入口；移动端消息与我的位于底栏，设置位于顶栏 */}
-        <div className="flex items-center max-sm:hidden">
-          <Button
-            asChild
-            size="icon"
-            variant="ghost"
-            aria-label={t("skbird.messagesTitle")}
-            className="relative"
-          >
-            <a
-              href={pageHref("messages")}
-              onClick={(event) => handleLinkClick(event, "messages")}
-            >
-              <Bell className="size-4" />
-              {unread > 0 ? (
-                <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-destructive" />
-              ) : null}
-            </a>
-          </Button>
-          <Button asChild size="icon" variant="ghost" aria-label={t("skbird.meTitle")}>
-            <a href={pageHref("me")} onClick={(event) => handleLinkClick(event, "me")}>
-              <User className="size-4" />
-            </a>
-          </Button>
-          <Button asChild size="icon" variant="ghost" aria-label={t("skbird.settingsTitle")}>
-            <a href={pageHref("settings")} onClick={(event) => handleLinkClick(event, "settings")}>
-              <Settings className="size-4" />
-            </a>
-          </Button>
-        </div>
-      </div>
-
+  const feedBody = (
+    <>
       {!submittedWd && tab === "latest" && categories.length > 0 ? (
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div
+          data-swipe-ignore=""
+          className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {[
-            {
-              cateId: "latest",
-              name: t("skbird.allCategories"),
-              summary: "",
-              iconPath: "",
-            },
-            ...categories,
-          ].map((c) => (
-            <Badge
-              key={c.cateId}
-              variant={cateId === c.cateId ? "default" : "outline"}
-              className="shrink-0 cursor-pointer"
-              onClick={() => setCateId(c.cateId)}
-            >
-              {c.name}
-            </Badge>
-          ))}
+            { cateId: "latest", name: t("skbird.allCategories") },
+            ...categories.map((c) => ({ cateId: c.cateId, name: c.name })),
+          ].map((c) => {
+            const active = cateId === c.cateId
+            return (
+              <button
+                key={c.cateId}
+                type="button"
+                onClick={() => setCateId(c.cateId)}
+                className={cn(
+                  "h-7 shrink-0 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
+                  active
+                    ? "bg-foreground text-background"
+                    : "bg-card text-muted-foreground ring-1 ring-border/60 hover:text-foreground"
+                )}
+              >
+                {c.name}
+              </button>
+            )
+          })}
         </div>
       ) : null}
 
@@ -619,16 +505,18 @@ export const SkbirdIndexPage: SlotComponent<SkbirdIndexPageProps> = (props) => {
           <EmptyHeader>
             <EmptyTitle>{error}</EmptyTitle>
           </EmptyHeader>
-          <Button variant="outline" onClick={() => openPage("settings")}>
-            {t("skbird.goSettings")}
-          </Button>
+          <EmptyContent className="flex-row justify-center gap-2">
+            <Button type="button" variant="outline" onClick={() => void fetchPage(false)}>
+              <RefreshCw data-icon="inline-start" />
+              {t("skbird.retry")}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => openPage("settings")}>
+              {t("skbird.goSettings")}
+            </Button>
+          </EmptyContent>
         </Empty>
       ) : loading ? (
-        <div className="flex flex-col gap-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-28 w-full" />
-          ))}
-        </div>
+        <LoadingCards count={4} className="h-28" />
       ) : threads.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -637,7 +525,7 @@ export const SkbirdIndexPage: SlotComponent<SkbirdIndexPageProps> = (props) => {
         </Empty>
       ) : (
         <>
-          <div className="flex flex-col gap-3 max-sm:gap-0">
+          <div className="divide-y divide-border/60 overflow-hidden rounded-2xl bg-card ring-1 ring-border/60 sm:flex sm:flex-col sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:bg-transparent sm:ring-0">
             {threads.map((thread, i) => (
               <SkbirdThreadCard
                 media={media}
@@ -669,6 +557,167 @@ export const SkbirdIndexPage: SlotComponent<SkbirdIndexPageProps> = (props) => {
           ) : null}
         </>
       )}
-    </div>
+    </>
+  )
+
+  return (
+    <Tabs
+      className="gap-3"
+      value={submittedWd ? "" : tab}
+      onValueChange={(v) => {
+        setSubmittedWd("")
+        setWd("")
+        setTab(v as FeedTab)
+      }}
+    >
+      <div className="relative flex h-10 items-center gap-2">
+        {/* tab 栏：移动端搜索展开时仅做 GPU 淡出缩放，不做宽度挤压 */}
+        <div
+          className={cn(
+            "transition-[opacity,transform] duration-200 ease-out max-sm:min-w-0 max-sm:flex-1 sm:shrink-0",
+            searchOpen && "max-sm:pointer-events-none max-sm:scale-[0.98] max-sm:opacity-0"
+          )}
+        >
+          <TabsList className="h-10 max-sm:grid max-sm:w-full max-sm:grid-cols-4">
+            <TabsTrigger value="hot">{t("skbird.tabHot")}</TabsTrigger>
+            <TabsTrigger value="latest">{t("skbird.tabLatest")}</TabsTrigger>
+            <TabsTrigger value="top">{t("skbird.tabTop")}</TabsTrigger>
+            <TabsTrigger value="reward">{t("skbird.tabReward")}</TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* 移动端搜索触发按钮：与 TabsList 严格等高（40px），展开时原地淡出 */}
+        <Button
+          type="button"
+          size="icon"
+          variant="secondary"
+          className={cn(
+            "size-10 shrink-0 rounded-xl bg-muted/75 text-muted-foreground transition-[opacity,transform] duration-200 ease-out hover:text-foreground sm:hidden",
+            searchOpen && "pointer-events-none scale-95 opacity-0"
+          )}
+          aria-label={t("skbird.searchPlaceholder")}
+          tabIndex={searchOpen ? -1 : 0}
+          onClick={() => setSearchOpen(true)}
+        >
+          <Search className="size-4" />
+        </Button>
+
+        {/* 搜索表单：桌面端常显；移动端绝对定位覆盖整行，留出 3px focus ring 边距防止被 Tabs overflow-x-clip 裁切 */}
+        <form
+          className={cn(
+            "flex items-center gap-1.5 transition-[opacity,transform] duration-200 ease-out max-sm:absolute max-sm:inset-y-0 max-sm:inset-x-1 sm:ml-auto sm:gap-2",
+            searchOpen
+              ? "max-sm:translate-x-0 max-sm:opacity-100"
+              : "max-sm:pointer-events-none max-sm:translate-x-3 max-sm:opacity-0"
+          )}
+          onSubmit={(e) => {
+            e.preventDefault()
+            setSubmittedWd(wd.trim())
+          }}
+        >
+          {wd || submittedWd ? (
+            <Select value={range} onValueChange={setRange}>
+              <SelectTrigger
+                className="h-10 w-24 shrink-0 rounded-xl sm:h-9 sm:w-28"
+                aria-label={t("skbird.rangeAll")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SEARCH_RANGES.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>
+                    {t(r.labelKey)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+          <Input
+            ref={searchInputRef}
+            value={wd}
+            onChange={(e) => setWd(e.target.value)}
+            onBlur={(e) => {
+              // 失焦恢复 tab 栏；焦点在表单内流转（如点提交/筛选）不算失焦
+              if (!wd && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) {
+                setSearchOpen(false)
+              }
+            }}
+            placeholder={t("skbird.searchPlaceholder")}
+            className="h-10 w-40 rounded-xl max-sm:min-w-0 max-sm:flex-1 sm:h-9 sm:w-56"
+          />
+          <Button
+            type="submit"
+            size="icon"
+            variant="outline"
+            className="size-10 shrink-0 rounded-xl sm:size-9"
+            aria-label={t("skbird.searchPlaceholder")}
+          >
+            <Search className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-10 shrink-0 rounded-xl sm:hidden"
+            aria-label={t("skbird.cancelSearch")}
+            onClick={() => setSearchOpen(false)}
+          >
+            <X className="size-4" />
+          </Button>
+        </form>
+
+        {/* 桌面功能入口；移动端消息与我的位于底栏，设置位于顶栏 */}
+        <div className="flex items-center gap-0.5 max-sm:hidden">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            disabled={loading}
+            aria-label={t("skbird.refresh")}
+            onClick={() => {
+              void fetchPage(false)
+              void refreshUnread()
+            }}
+          >
+            <RefreshCw className={cn("size-4", loading && "animate-spin")} />
+          </Button>
+          <Button
+            asChild
+            size="icon"
+            variant="ghost"
+            aria-label={t("skbird.messagesTitle")}
+            className="relative"
+          >
+            <a
+              href={pageHref("messages")}
+              onClick={(event) => handleLinkClick(event, "messages")}
+            >
+              <Bell className="size-4" />
+              {unread > 0 ? (
+                <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-destructive" />
+              ) : null}
+            </a>
+          </Button>
+          <Button asChild size="icon" variant="ghost" aria-label={t("skbird.meTitle")}>
+            <a href={pageHref("me")} onClick={(event) => handleLinkClick(event, "me")}>
+              <User className="size-4" />
+            </a>
+          </Button>
+          <Button asChild size="icon" variant="ghost" aria-label={t("skbird.settingsTitle")}>
+            <a href={pageHref("settings")} onClick={(event) => handleLinkClick(event, "settings")}>
+              <Settings className="size-4" />
+            </a>
+          </Button>
+        </div>
+      </div>
+
+      {submittedWd ? (
+        <div className="flex flex-col gap-3">{feedBody}</div>
+      ) : (
+        <TabsContent value={tab} className="flex flex-col gap-3">
+          {feedBody}
+        </TabsContent>
+      )}
+    </Tabs>
   )
 }
