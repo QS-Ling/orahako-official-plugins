@@ -40,7 +40,6 @@ export const ChargeHeaderAction: SlotComponent<ChargeHeaderActionProps> = (props
       type="button"
       size="icon-sm"
       variant="ghost"
-      className="md:hidden"
       aria-label={props.t("charge.settingsTitle")}
       onClick={() => props.openSettings()}
     >

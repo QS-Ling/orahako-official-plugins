@@ -63,16 +63,18 @@ export const chargeDataStore = defineStore({
   persist: { key: CHARGE_DATA_STORAGE_KEY, mode: "local" },
   actions: {
     toggleFavorite({ get, set }, code: string) {
-      const current = get().favorites
-      const next = current.includes(code)
-        ? current.filter((item) => item !== code)
-        : [...current, code]
-      set({ favorites: next })
+      const state = get()
+      const next = state.favorites.includes(code)
+        ? state.favorites.filter((item) => item !== code)
+        : [...state.favorites, code]
+      set({ ...state, favorites: next })
     },
     saveReading({ get, set }, reading: ChargeReading) {
+      const state = get()
       set({
+        ...state,
         readings: {
-          ...get().readings,
+          ...state.readings,
           [reading.code]: reading,
         },
       })
@@ -81,9 +83,10 @@ export const chargeDataStore = defineStore({
       { get, set },
       payload: { code: string; port: string; usability: PortUsability; note: string }
     ) {
+      const state = get()
       const key = `${payload.code}:${payload.port}`
       const trimmedNote = payload.note.trim().slice(0, 200)
-      const nextNotes = { ...get().notes }
+      const nextNotes = { ...state.notes }
       if (payload.usability === "unknown" && !trimmedNote) {
         delete nextNotes[key]
       } else {
@@ -95,13 +98,14 @@ export const chargeDataStore = defineStore({
           updatedAt: Date.now(),
         }
       }
-      set({ notes: nextNotes })
+      set({ ...state, notes: nextNotes })
     },
     setCooldownUntil({ get, set }, until: number) {
-      set({ cooldownUntil: Math.max(get().cooldownUntil, until) })
+      const state = get()
+      set({ ...state, cooldownUntil: Math.max(state.cooldownUntil, until) })
     },
-    clearReadings({ set }) {
-      set({ readings: {} })
+    clearReadings({ get, set }) {
+      set({ ...get(), readings: {} })
     },
   },
 })

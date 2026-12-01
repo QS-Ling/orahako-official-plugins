@@ -1,7 +1,7 @@
 {
   "id": "community.campus-charge",
   "name": "校园充电",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "apiVersion": 1,
   "kind": "feature",
   "inject": ["ui", "slots", "router", "i18n", "http", "storage"],

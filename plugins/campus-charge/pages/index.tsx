@@ -1,25 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import {
-  AlertTriangle,
-  KeyRound,
-  RefreshCw,
-  Square,
-  Star,
-  Zap,
-} from "lucide-react"
+import { AlertTriangle, RefreshCw, Square, Star, Zap } from "lucide-react"
 import { toast } from "sonner"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  SlotComponent,
-} from "@orahako/sdk"
+import type { DerivedComponentProps, ObservableSource, SlotComponent } from "@orahako/sdk"
 import {
   Badge,
   Button,
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  ResponsiveModal,
+  ResponsiveModalBody,
+  ResponsiveModalContent,
+  ResponsiveModalFooter,
+  ResponsiveModalHeader,
+  ResponsiveModalTitle,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   Textarea,
 } from "@orahako/ui-primitives"
 import type { CampusChargeClient } from "../client"
@@ -82,8 +83,16 @@ function formatTime(timestamp: number): string {
 }
 
 export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
-  const { t, useStore, actions, useAuthHydrated, useDataHydrated, useHasToken, getClient, openSettings } =
-    props
+  const {
+    t,
+    useStore,
+    actions,
+    useAuthHydrated,
+    useDataHydrated,
+    useHasToken,
+    getClient,
+    openSettings,
+  } = props
 
   const favorites = useStore((state) => state.favorites)
   const notes = useStore((state) => state.notes)
@@ -281,93 +290,83 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
   const canQuery = ready && hasToken && cooldownSeconds === 0 && !batchRunning
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Zap className="size-5 text-emerald-600 dark:text-emerald-400" />
-              {t("charge.title")}
-            </CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">{t("charge.subtitle")}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {batchRunning ? (
-              <Button type="button" variant="destructive" size="sm" onClick={handleStop}>
-                <Square className="mr-1.5 size-3.5" />
-                {t("charge.stopQuery")}
-              </Button>
-            ) : (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!canQuery}
-                  onClick={() => void queryCodes(CHARGE_DEVICES.map((device) => device.code))}
-                >
-                  <RefreshCw className="mr-1.5 size-3.5" />
-                  {t("charge.queryAll")}
-                </Button>
-                {favorites.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!canQuery}
-                    onClick={() => void queryCodes(favorites)}
-                  >
-                    <Star className="mr-1.5 size-3.5" />
-                    {t("charge.queryFavorites")}
-                  </Button>
-                )}
-              </>
-            )}
-            <Button type="button" variant="outline" size="sm" onClick={() => openSettings()}>
-              <KeyRound className="mr-1.5 size-3.5" />
-              {t("charge.goSettings")}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border bg-muted/40 p-3">
-              <div className="text-2xl font-semibold tabular-nums">
-                {summary.confirmedCount > 0 ? summary.freePortsTotal : "—"}
-              </div>
-              <div className="text-xs text-muted-foreground">{t("charge.statFreePorts")}</div>
-            </div>
-            <div className="rounded-lg border bg-muted/40 p-3">
-              <div className="text-2xl font-semibold tabular-nums">
-                {summary.confirmedCount > 0 ? summary.freeDevicesTotal : "—"}
-              </div>
-              <div className="text-xs text-muted-foreground">{t("charge.statFreeDevices")}</div>
-            </div>
-            <div className="col-span-2 flex flex-col justify-center rounded-lg border bg-muted/40 p-3 sm:col-span-1">
-              <div className="text-sm font-medium">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+      {/* Compact status overview & batch query controls */}
+      <Card className="py-3.5">
+        <CardContent className="flex flex-col gap-3 px-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted-foreground">
                 {t("charge.statConfirmed", {
                   confirmed: summary.confirmedCount,
                   total: CHARGE_DEVICES.length,
                 })}
-              </div>
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                {t("charge.statFreshHint")}
-              </div>
+              </p>
+              <p className="text-[11px] text-muted-foreground/80">{t("charge.statFreshHint")}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {batchRunning ? (
+                <Button type="button" variant="destructive" size="sm" onClick={handleStop}>
+                  <Square className="size-3.5" data-icon="inline-start" />
+                  {t("charge.stopQuery")}
+                </Button>
+              ) : (
+                <>
+                  {favorites.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={!canQuery}
+                      onClick={() => void queryCodes(favorites)}
+                    >
+                      <Star className="size-3.5" data-icon="inline-start" />
+                      {t("charge.queryFavorites")}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!canQuery}
+                    onClick={() => void queryCodes(CHARGE_DEVICES.map((device) => device.code))}
+                  >
+                    <RefreshCw className="size-3.5" data-icon="inline-start" />
+                    {t("charge.queryAll")}
+                  </Button>
+                </>
+              )}
             </div>
           </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl bg-muted/50 px-3.5 py-2.5">
+              <div className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                {summary.confirmedCount > 0 ? summary.freePortsTotal : "—"}
+              </div>
+              <div className="text-xs text-muted-foreground">{t("charge.statFreePorts")}</div>
+            </div>
+            <div className="rounded-xl bg-muted/50 px-3.5 py-2.5">
+              <div className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                {summary.confirmedCount > 0 ? summary.freeDevicesTotal : "—"}
+              </div>
+              <div className="text-xs text-muted-foreground">{t("charge.statFreeDevices")}</div>
+            </div>
+          </div>
+
           {batchProgress && (
-            <div className="mt-3 flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
-              <RefreshCw className="size-3.5 animate-spin" />
-              <span>{t("charge.queryProgress", batchProgress)}</span>
+            <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+              <RefreshCw className="size-3.5 shrink-0 animate-spin" />
+              <span className="truncate">{t("charge.queryProgress", batchProgress)}</span>
             </div>
           )}
         </CardContent>
       </Card>
 
       {ready && !hasToken && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm sm:flex-row sm:items-center">
-          <div className="flex items-start gap-2 text-amber-800 dark:text-amber-200">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <span>{t("charge.noTokenBanner")}</span>
+        <div className="flex flex-col items-start justify-between gap-2.5 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200">
+            <AlertTriangle className="size-4 shrink-0" />
+            <span className="text-xs leading-relaxed">{t("charge.noTokenBanner")}</span>
           </div>
           <Button type="button" size="sm" onClick={() => openSettings()}>
             {t("charge.goSettings")}
@@ -376,61 +375,55 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
       )}
 
       {loginExpired && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm sm:flex-row sm:items-center">
-          <div className="flex items-start gap-2 text-destructive">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <span>{t("charge.loginExpiredBanner")}</span>
+        <div className="flex flex-col items-start justify-between gap-2.5 rounded-2xl bg-destructive/10 px-4 py-3 text-sm sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2 text-destructive">
+            <AlertTriangle className="size-4 shrink-0" />
+            <span className="text-xs leading-relaxed">{t("charge.loginExpiredBanner")}</span>
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={() => openSettings()}>
+          <Button type="button" size="sm" variant="secondary" onClick={() => openSettings()}>
             {t("charge.goSettings")}
           </Button>
         </div>
       )}
 
       {cooldownSeconds > 0 && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-800 dark:text-amber-200">
+        <div className="rounded-2xl bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
           {t("charge.cooldownBanner", { seconds: cooldownSeconds })}
         </div>
       )}
 
       {bannerMessage && !loginExpired && cooldownSeconds === 0 && (
-        <div className="rounded-lg border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+        <div className="rounded-2xl bg-muted/60 px-4 py-2.5 text-xs text-muted-foreground">
           {bannerMessage}
         </div>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-base font-semibold">{t("charge.devicesHeading")}</h2>
-          <p className="text-xs text-muted-foreground">{t("charge.devicesHint")}</p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {(
-            [
-              ["all", t("charge.filterAll")],
-              ["free", t("charge.filterFree")],
-              ["favorite", t("charge.filterFavorite")],
-            ] as const
-          ).map(([tab, label]) => (
-            <Button
-              key={tab}
-              type="button"
-              size="sm"
-              variant={filter === tab ? "default" : "outline"}
-              onClick={() => setFilter(tab)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
+      {/* Filter tabs + hint */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Tabs value={filter} onValueChange={(v) => setFilter(v as FilterTab)}>
+          <TabsList>
+            <TabsTrigger value="all">{t("charge.filterAll")}</TabsTrigger>
+            <TabsTrigger value="free">{t("charge.filterFree")}</TabsTrigger>
+            <TabsTrigger value="favorite">{t("charge.filterFavorite")}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <p className="text-xs text-muted-foreground">{t("charge.devicesHint")}</p>
       </div>
 
       {filteredDevices.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            {filter === "favorite" ? t("charge.emptyFavorites") : t("charge.emptyFree")}
-          </CardContent>
-        </Card>
+        <Empty className="py-10">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Zap />
+            </EmptyMedia>
+            <EmptyTitle>
+              {filter === "favorite" ? t("charge.filterFavorite") : t("charge.filterFree")}
+            </EmptyTitle>
+            <EmptyDescription>
+              {filter === "favorite" ? t("charge.emptyFavorites") : t("charge.emptyFree")}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filteredDevices.map((device) => {
@@ -462,30 +455,25 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
             )
 
             return (
-              <Card
-                key={device.code}
-                className={
-                  fresh && freeCount > 0
-                    ? "border-emerald-500/40 bg-emerald-500/[0.03]"
-                    : undefined
-                }
-              >
-                <CardContent className="flex flex-col gap-3 p-4">
+              <Card key={device.code} className="py-3.5">
+                <CardContent className="flex flex-col gap-3 px-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-base font-semibold">{device.name}</span>
+                        <span className="text-base font-semibold tracking-tight text-foreground">
+                          {device.name}
+                        </span>
                         <span className="font-mono text-xs text-muted-foreground">
                           {device.code}
                         </span>
                       </div>
-                      <div className="mt-1">
+                      <div className="mt-1.5">
                         <Badge
-                          variant={fresh && freeCount > 0 ? "default" : "secondary"}
+                          variant="secondary"
                           className={
                             fresh && freeCount > 0
-                              ? "bg-emerald-600 text-white hover:bg-emerald-600"
-                              : undefined
+                              ? "rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                              : "rounded-full"
                           }
                         >
                           {statusLabel}
@@ -516,16 +504,16 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
                       const isBusy = fresh && reading?.online && port.status === "busy"
 
                       const toneClass = isFree
-                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
+                        ? "bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/22 dark:text-emerald-300"
                         : isBusy
-                          ? "border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-200"
-                          : "border-border bg-muted/50 text-muted-foreground"
+                          ? "bg-amber-500/14 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                          : "bg-muted/60 text-muted-foreground hover:bg-muted"
 
                       const markClass =
                         note?.usability === "bad"
-                          ? "ring-1 ring-destructive/60"
+                          ? "ring-1 ring-inset ring-destructive/50"
                           : note?.usability === "good"
-                            ? "ring-1 ring-emerald-500/60"
+                            ? "ring-1 ring-inset ring-emerald-500/50"
                             : ""
 
                       const portStatusText =
@@ -543,7 +531,7 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
                           type="button"
                           onClick={() => openNoteEditor(device, port.number)}
                           title={`${port.number}号：${portStatusText}${note?.note ? ` · ${note.note}` : ""}`}
-                          className={`relative flex h-9 items-center justify-center rounded-md border text-xs font-medium transition hover:opacity-85 ${toneClass} ${markClass}`}
+                          className={`relative flex h-9 items-center justify-center rounded-xl text-xs font-medium tabular-nums transition-colors ${toneClass} ${markClass}`}
                         >
                           <span>{port.number}</span>
                           {note?.usability === "bad" && (
@@ -573,7 +561,7 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
                           key={item.port}
                           type="button"
                           onClick={() => openNoteEditor(device, item.port)}
-                          className="truncate rounded bg-muted/60 px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted"
+                          className="truncate rounded-xl bg-muted/50 px-2.5 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted"
                         >
                           <strong className="font-medium text-foreground">
                             {item.port}号
@@ -591,8 +579,8 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
 
                   {error && <p className="text-xs text-destructive">{error}</p>}
 
-                  <div className="flex items-center justify-between border-t pt-2.5 text-xs text-muted-foreground">
-                    <span>
+                  <div className="flex items-center justify-between pt-0.5 text-xs text-muted-foreground">
+                    <span className="tabular-nums">
                       {reading
                         ? t("charge.checkedAt", { time: formatTime(reading.checkedAt) })
                         : t("charge.waitingFirstQuery")}
@@ -600,7 +588,7 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       disabled={!canQuery}
                       onClick={() => void queryCodes([device.code])}
                     >
@@ -614,43 +602,38 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-4 px-1 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <i className="inline-block size-2.5 rounded-sm bg-emerald-500/60" />
+          <i className="inline-block size-2 rounded-full bg-emerald-500/70" />
           {t("charge.legendIdle")}
         </span>
         <span className="flex items-center gap-1.5">
-          <i className="inline-block size-2.5 rounded-sm bg-amber-500/60" />
+          <i className="inline-block size-2 rounded-full bg-amber-500/70" />
           {t("charge.legendBusy")}
         </span>
         <span className="flex items-center gap-1.5">
-          <i className="inline-block size-2.5 rounded-sm bg-muted-foreground/30" />
+          <i className="inline-block size-2 rounded-full bg-muted-foreground/35" />
           {t("charge.legendUnknown")}
         </span>
       </div>
 
-      <p className="text-xs leading-relaxed text-muted-foreground">{t("charge.footnote")}</p>
+      <p className="px-1 text-xs leading-relaxed text-muted-foreground">{t("charge.footnote")}</p>
 
-      {editing && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setEditing(null)}
-        >
-          <Card
-            className="w-full max-w-md"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <CardHeader>
-              <CardTitle className="text-base">
+      {/* Native-feeling ResponsiveModal (Drawer on mobile, Dialog on desktop) */}
+      <ResponsiveModal open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        {editing && (
+          <ResponsiveModalContent>
+            <ResponsiveModalHeader>
+              <ResponsiveModalTitle>
                 {t("charge.noteDialogTitle", { name: editing.name, port: editing.port })}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+              </ResponsiveModalTitle>
+            </ResponsiveModalHeader>
+            <ResponsiveModalBody className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("charge.noteUsabilityLabel")}
                 </span>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {(
                     [
                       ["unknown", t("charge.usabilityUnknown")],
@@ -662,7 +645,7 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
                       key={value}
                       type="button"
                       size="sm"
-                      variant={noteUsability === value ? "default" : "outline"}
+                      variant={noteUsability === value ? "default" : "secondary"}
                       onClick={() => setNoteUsability(value)}
                     >
                       {label}
@@ -683,19 +666,23 @@ export const ChargeIndexPage: SlotComponent<ChargeIndexPageProps> = (props) => {
                   onChange={(event) => setNoteText(event.target.value)}
                 />
               </div>
-
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
-                  {t("charge.cancel")}
-                </Button>
-                <Button type="button" size="sm" onClick={handleSaveNote}>
-                  {t("charge.save")}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            </ResponsiveModalBody>
+            <ResponsiveModalFooter className="flex-row gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => setEditing(null)}
+              >
+                {t("charge.cancel")}
+              </Button>
+              <Button type="button" className="flex-1" onClick={handleSaveNote}>
+                {t("charge.save")}
+              </Button>
+            </ResponsiveModalFooter>
+          </ResponsiveModalContent>
+        )}
+      </ResponsiveModal>
     </div>
   )
 }

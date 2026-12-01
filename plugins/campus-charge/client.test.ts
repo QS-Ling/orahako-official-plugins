@@ -84,7 +84,7 @@ describe("normalizeReading", () => {
 
 describe("CampusChargeClient", () => {
   it("sends required WeChat H5 headers and jwt-token", async () => {
-    const send = vi.fn(async () =>
+    const send = vi.fn(async (_req: { url: string; headers: Record<string, string> }) =>
       mockResponse(200, {
         result: 1,
         payload: {
@@ -100,11 +100,11 @@ describe("CampusChargeClient", () => {
 
     expect(reading.online).toBe(true)
     expect(send).toHaveBeenCalledTimes(1)
-    const callArg = send.mock.calls[0]?.[0] as { url: string; headers: Record<string, string> }
-    expect(callArg.url).toBe("https://www.washpayer.com/user/device/refreshPortStatus?logicalCode=G6177010")
-    expect(callArg.headers.platform).toBe("h5")
-    expect(callArg.headers["jwt-auth-domain"]).toBe("MyUser")
-    expect(callArg.headers["jwt-token"]).toBe("my-jwt-123")
+    const callArg = send.mock.calls[0]?.[0]
+    expect(callArg?.url).toBe("https://www.washpayer.com/user/device/refreshPortStatus?logicalCode=G6177010")
+    expect(callArg?.headers.platform).toBe("h5")
+    expect(callArg?.headers["jwt-auth-domain"]).toBe("MyUser")
+    expect(callArg?.headers["jwt-token"]).toBe("my-jwt-123")
   })
 
   it("verifies token with userInfo endpoint", async () => {
