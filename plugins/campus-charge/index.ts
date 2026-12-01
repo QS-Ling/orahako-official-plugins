@@ -124,8 +124,8 @@ export default definePlugin({
       order: 10,
     })
 
-    slots.inject("shell.header.actions", (slotCtx) =>
-      slotCtx.slots.register(
+    slots.inject("shell.header.actions", () =>
+      slots.register(
         {
           id: "campus-charge-header-actions",
           slot: "shell.header.actions",
