@@ -130,6 +130,7 @@ jobs:
                 plugin_id: process.env.PLUGIN_ID,
                 version: process.env.VERSION,
                 tag: process.env.TAG,
+                repository: process.env.GITHUB_REPOSITORY,
                 source_path: process.env.SOURCE_PATH,
                 zip_url: process.env.ZIP_URL,
                 sha256: process.env.SHA256,
