@@ -6,6 +6,7 @@
   "kind": "feature",
   "inject": ["ui", "slots", "router", "i18n", "http", "storage", "native"],
   "nativeCapabilities": ["native.files@1"],
+  "hosts": ["api.app.zanao.com", "b1.cdn.zanao.com", "thirdwx.qlogo.cn"],
   "entry": "dist/index.js",
   "minAppVersion": "0.15.0",
   "categories": ["toybox"],
