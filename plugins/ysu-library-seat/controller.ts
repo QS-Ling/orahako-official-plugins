@@ -10,7 +10,7 @@ import {
   isActiveReservation,
   normalizeSeatDateTime,
   type LibraryOverviewSnapshot,
-  type ReservationRecord,
+  type LibraryReservation,
 } from "./types"
 
 const OVERVIEW_TTL_MS = 2 * 60 * 1000
@@ -18,11 +18,11 @@ const OVERVIEW_CACHE_KEY = "library-seat-overview-cache"
 
 interface CachedOverviewPayload {
   readonly identity: string
-  readonly activeReservations: readonly ReservationRecord[]
+  readonly activeReservations: readonly LibraryReservation[]
   readonly updatedAt: number
 }
 
-function isReservationNotExpired(record: ReservationRecord, nowMs = Date.now()): boolean {
+function isReservationNotExpired(record: LibraryReservation, nowMs = Date.now()): boolean {
   if (!isActiveReservation(record)) return false
   const endStr = normalizeSeatDateTime(record.resvEndTime)
   if (!endStr) return true
@@ -93,26 +93,26 @@ export function createLibrarySeatController(deps: {
     return Boolean(cas && typeof cas.acquireServiceTicket === "function")
   }
 
-  function persistCache(activeReservations: readonly ReservationRecord[], updatedAt: number): void {
+  function persistCache(activeReservations: readonly LibraryReservation[], updatedAt: number): void {
     if (!storage) return
     const payload: CachedOverviewPayload = {
       identity: sessionIdentity(),
       activeReservations,
       updatedAt,
     }
-    void Promise.resolve(storage.local.set(OVERVIEW_CACHE_KEY, JSON.stringify(payload))).catch(
-      () => {}
-    )
+    void Promise.resolve(
+      storage.local.setItem(OVERVIEW_CACHE_KEY, JSON.stringify(payload))
+    ).catch(() => {})
   }
 
   function clearCache(): void {
     if (!storage) return
-    void Promise.resolve(storage.local.remove(OVERVIEW_CACHE_KEY)).catch(() => {})
+    void Promise.resolve(storage.local.removeItem(OVERVIEW_CACHE_KEY)).catch(() => {})
   }
 
   // Hydrate cached active reservations immediately on cold start (no skeleton flash)
   if (storage && isAuthenticated()) {
-    void Promise.resolve(storage.local.get(OVERVIEW_CACHE_KEY))
+    void Promise.resolve(storage.local.getItem(OVERVIEW_CACHE_KEY))
       .then((raw) => {
         if (disposed || typeof raw !== "string" || !raw) return
         const parsed = JSON.parse(raw) as Partial<CachedOverviewPayload>

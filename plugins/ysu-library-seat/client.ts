@@ -182,6 +182,7 @@ export class LibrarySeatClient {
         const probeResp = await this.fetchRaw({
           method: "GET",
           url: `${API_PREFIX}/auth/userInfo`,
+          redirect: "follow",
           headers: { lan: "1" },
         })
         const probe = await this.parseEnvelope<SeatUserInfo>(probeResp)
@@ -204,6 +205,7 @@ export class LibrarySeatClient {
       const addrResp = await this.fetchRaw({
         method: "GET",
         url: `${API_PREFIX}/auth/address?${addressParams.toString()}`,
+        redirect: "follow",
         headers: { lan: "1" },
       })
       const addrEnv = await this.parseEnvelope<string>(addrResp)
@@ -256,6 +258,7 @@ export class LibrarySeatClient {
       const infoResp = await this.fetchRaw({
         method: "GET",
         url: `${API_PREFIX}/auth/userInfo`,
+        redirect: "follow",
         headers: { lan: "1" },
       })
       const infoEnv = await this.parseEnvelope<SeatUserInfo>(infoResp)
@@ -294,6 +297,7 @@ export class LibrarySeatClient {
       const resp = await this.fetchRaw({
         method,
         url: `${API_PREFIX}${path}`,
+        redirect: "follow",
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       })
@@ -381,6 +385,7 @@ export class LibrarySeatClient {
       const resp = await this.fetchRaw({
         method: "GET",
         url: imageUrl,
+        redirect: "follow",
         responseType: "arraybuffer",
         headers: {
           lan: "1",

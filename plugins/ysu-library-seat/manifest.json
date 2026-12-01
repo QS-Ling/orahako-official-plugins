@@ -1,7 +1,7 @@
 {
   "id": "ysu.library-seat",
   "name": "图书馆座位预约",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "apiVersion": 1,
   "kind": "feature",
   "entry": "dist/index.js",
