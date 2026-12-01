@@ -48,7 +48,7 @@ describe("community.theme.arknights", () => {
 
     expect(registered).toEqual([])
 
-    await definition.apply(ctx)
+    await definition.apply(ctx, {})
 
     expect(registered).toEqual([
       {

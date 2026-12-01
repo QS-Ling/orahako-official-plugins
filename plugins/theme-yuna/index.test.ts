@@ -51,7 +51,7 @@ describe("community.theme.yuna", () => {
 
     expect(registered).toEqual([])
 
-    await definition.apply(ctx)
+    await definition.apply(ctx, {})
 
     expect(registered.map((theme) => theme.id)).toEqual(["102", "arknights", "scarlet", "scarlet2"])
     expect(registered.map((theme) => theme.name)).toEqual([

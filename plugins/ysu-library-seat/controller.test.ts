@@ -36,6 +36,7 @@ describe("createLibrarySeatController", () => {
     const cachedRecord: LibraryReservation = {
       uuid: "r-1",
       resvId: 101,
+      appAccNo: 1001,
       resvStatus:
         RESV_STATUS_FLAG.CREATED | RESV_STATUS_FLAG.NOT_STARTED | RESV_STATUS_FLAG.APPROVED,
       classKind: 8,
@@ -44,6 +45,7 @@ describe("createLibrarySeatController", () => {
       resvDevInfoList: [
         { devId: 1, devName: "新书阅览-0307", labName: "一层", roomName: "新书阅览区" },
       ],
+      resvMemberInfoList: [],
     }
 
     const identity = "ysu|20260001|secret|1"

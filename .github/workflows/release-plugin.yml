@@ -51,6 +51,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Typecheck plugins
+        run: pnpm run typecheck
+
       - name: Run plugin tests
         run: pnpm test
 

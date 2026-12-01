@@ -34,6 +34,7 @@ type AppNavContribution = PluginNavigationContribution & PluginAppNavigationDefi
 
 const EMPTY_HTTP_ACTIVITY: NetworkActivitySnapshot = {
   active: [],
+  tasks: [],
   history: [],
   session: null,
   revision: 0,

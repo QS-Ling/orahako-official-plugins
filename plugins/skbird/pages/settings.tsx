@@ -84,7 +84,8 @@ export const SkbirdSettingsPage: SlotComponent<SkbirdSettingsPageProps> = (props
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
-      <SettingsSection title={t("skbird.accountSection")} description={t("skbird.noTokenHint")}>
+      <SettingsSection title={t("skbird.accountSection")}>
+        <p className="px-1 text-xs text-muted-foreground">{t("skbird.noTokenHint")}</p>
         <Card>
           <CardContent className="p-4">
             <FieldGroup>

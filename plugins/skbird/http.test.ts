@@ -4,6 +4,7 @@ import { fetchImageBlob } from "./http"
 
 const EMPTY_ACTIVITY = {
   active: [],
+  tasks: [],
   history: [],
   session: null,
   revision: 0,
@@ -20,6 +21,8 @@ function fakeHttp(send: (request: HttpRequest) => Promise<HttpResponse>): Plugin
       ...activityState,
       state: activityState,
       beginRequest: () => () => {},
+      beginTask: () => ({ id: 0, report: () => {}, cancel: () => {}, reportBytes: () => {} }),
+      reportTask: () => {},
       registerLabeler: () => () => {},
       registerClassifier: () => () => {},
     },

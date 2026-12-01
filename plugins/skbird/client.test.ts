@@ -11,6 +11,7 @@ const sendMock = vi.fn<(req: HttpRequest) => Promise<HttpResponse>>()
 
 const EMPTY_ACTIVITY = {
   active: [],
+  tasks: [],
   history: [],
   session: null,
   revision: 0,
@@ -26,6 +27,8 @@ const http: PluginHttpService = {
     ...activityState,
     state: activityState,
     beginRequest: () => () => {},
+    beginTask: () => ({ id: 0, report: () => {}, cancel: () => {}, reportBytes: () => {} }),
+    reportTask: () => {},
     registerLabeler: () => () => {},
     registerClassifier: () => () => {},
   },
