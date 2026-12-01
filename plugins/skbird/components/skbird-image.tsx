@@ -323,7 +323,11 @@ function Lightbox({
           type="button"
           aria-label={t("skbird.closeImage")}
           onClick={beginClose}
-          className="absolute top-4 right-4 z-10 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/25"
+          style={{
+            top: "calc(1rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))",
+            right: "calc(1rem + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))",
+          }}
+          className="absolute z-10 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/25"
         >
           <X className="size-5" />
         </button>
