@@ -847,7 +847,14 @@ export const Win98Shell: SlotComponent<Win98ShellProps> = (props) => {
           )}
 
           {/* Open Windows */}
-          {windows.map((win) => (
+          {windows.map((win) => {
+            const pagePullRefresh =
+              win.kind === "plugin-page" && win.pluginId && win.pageId
+                ? uiSnapshot.pages.find(
+                    (page) => page.pluginId === win.pluginId && page.id === win.pageId
+                  )?.pullRefresh
+                : undefined
+            return (
             <Win98Window
               key={win.id}
               win={win}
@@ -856,6 +863,7 @@ export const Win98Shell: SlotComponent<Win98ShellProps> = (props) => {
               statusText={t("shell.ready")}
               loadingStatusText={loadingStatusText}
               isHttpLoading={isHttpLoading}
+              onRefresh={pagePullRefresh ? () => pagePullRefresh.onRefresh() : undefined}
               menuActions={{
                 onCascade: () => setWindows((prev) => cascadeWindows(prev, viewport)),
                 onTileH: () => setWindows((prev) => tileWindows(prev, viewport, "horizontal")),
@@ -878,6 +886,7 @@ export const Win98Shell: SlotComponent<Win98ShellProps> = (props) => {
                 explorer: t("shell.explorer"),
                 displayProps: t("shell.displayProps"),
                 about: t("shell.about"),
+                refresh: t("shell.refreshPage"),
               }}
               onFocus={() => handleFocusWindow(win)}
               onMinimize={(rect) => handleMinimizeWindow(win.id, rect)}
@@ -889,7 +898,8 @@ export const Win98Shell: SlotComponent<Win98ShellProps> = (props) => {
             >
               {renderWindowBody(win)}
             </Win98Window>
-          ))}
+            )
+          })}
 
           {/* Desktop Right-Click Context Menu */}
           {contextMenu && (

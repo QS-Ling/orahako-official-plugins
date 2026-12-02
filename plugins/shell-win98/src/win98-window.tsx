@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react"
+import { RefreshCw } from "lucide-react"
 import * as UiPrimitives from "@orahako/ui-primitives"
 import { Win98CaptionGlyph, Win98Icon } from "./win98-icons"
 
@@ -82,7 +83,9 @@ export interface Win98WindowProps {
     readonly explorer: string
     readonly displayProps: string
     readonly about: string
+    readonly refresh: string
   }
+  readonly onRefresh?: () => Promise<void> | void
   readonly onFocus: () => void
   readonly onMinimize: (windowRect: DOMRect | null) => void
   readonly onToggleMaximize: () => void
@@ -114,6 +117,7 @@ export function Win98Window({
   isHttpLoading,
   menuActions,
   labels,
+  onRefresh,
   onFocus,
   onMinimize,
   onToggleMaximize,
@@ -127,6 +131,31 @@ export function Win98Window({
   const [resizingSize, setResizingSize] = useState<{ width: number; height: number } | null>(null)
   const [domLoading, setDomLoading] = useState(false)
   const [openMenu, setOpenMenu] = useState<"window" | "view" | "help" | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshingRef = useRef(false)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const handleRefresh = useCallback(() => {
+    if (!onRefresh || refreshingRef.current) return
+    refreshingRef.current = true
+    setRefreshing(true)
+    Promise.resolve()
+      .then(() => onRefresh())
+      .catch(() => {})
+      .finally(() => {
+        refreshingRef.current = false
+        if (mountedRef.current) {
+          setRefreshing(false)
+        }
+      })
+  }, [onRefresh])
 
   const setFrameNode = useCallback((node: HTMLElement | null) => {
     frameRef.current = node
@@ -505,6 +534,22 @@ export function Win98Window({
             </button>
             {openMenu === "view" && (
               <div className="w98-window absolute top-full left-0 z-[40] w-[156px] p-[3px] text-[12px]">
+                {onRefresh && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={refreshing}
+                      className="w98-menu-item block w-full px-2.5 py-1 text-left disabled:opacity-50"
+                      onClick={() => {
+                        setOpenMenu(null)
+                        handleRefresh()
+                      }}
+                    >
+                      {labels.refresh}
+                    </button>
+                    <div className="my-1 border-t border-[#808080] border-b border-b-white" />
+                  </>
+                )}
                 <button
                   type="button"
                   className="w98-menu-item block w-full px-2.5 py-1 text-left"
@@ -560,6 +605,21 @@ export function Win98Window({
               </div>
             )}
           </div>
+
+          {onRefresh && (
+            <button
+              type="button"
+              data-win98-window-refresh=""
+              disabled={refreshing}
+              aria-label={labels.refresh}
+              title={labels.refresh}
+              onClick={handleRefresh}
+              className="w98-btn ml-auto flex items-center gap-1 px-1.5 py-[1px] text-[11px] disabled:opacity-60"
+            >
+              <RefreshCw className={`size-3 ${refreshing ? "animate-spin" : ""}`} />
+              <span>{labels.refresh}</span>
+            </button>
+          )}
         </div>
       )}
 
