@@ -16,6 +16,11 @@ import {
   type MeterPageInject,
   type MeterPageProps,
 } from "./page"
+import {
+  MeterSettingsPage,
+  type MeterSettingsPageInject,
+  type MeterSettingsPageProps,
+} from "./settings-page"
 import "./slots"
 import {
   createMeterController,
@@ -55,6 +60,8 @@ export type {
   MeterRoomHistoryItem,
   MeterRoomStoreInstance,
   MeterRoomStoreState,
+  MeterSettingsPageInject,
+  MeterSettingsPageProps,
   RechargeRecord,
   SessionAccountSnapshot,
 }
@@ -89,6 +96,10 @@ export const meterPlugin = definePlugin({
       subscribeSession: (listener) => (session ? session.subscribe(listener) : () => {}),
     })
 
+    const openSettings = (): void => {
+      router.push({ pluginId: METER_PLUGIN_ID, pageId: "settings" })
+    }
+
     ui.registerPage(
       {
         id: "index",
@@ -105,11 +116,33 @@ export const meterPlugin = definePlugin({
             session: sessionSource,
             meter: controller.query,
           },
-          queryAccount: (account: string) => controller.queryAccount(account),
+          openSettings,
           refresh: () => controller.refresh(),
         }),
       },
       MeterPage
+    )
+
+    ui.registerPage(
+      {
+        id: "settings",
+        title: "房间与账号",
+        titleKey: "meter.settingsTitle",
+        parent: "index",
+        requiresProvider: false,
+        dictionary: meterDictionary,
+        store: roomStore,
+        inject: (): MeterSettingsPageInject => ({
+          hooks: {
+            session: sessionSource,
+            meter: controller.query,
+          },
+          queryAccount: (account: string, roomverify?: string) =>
+            controller.queryAccount(account, roomverify),
+          selectRoom: (roomverify: string) => controller.selectRoom(roomverify),
+        }),
+      },
+      MeterSettingsPage
     )
 
     slots.inject("shell.header.actions", () =>
@@ -121,10 +154,9 @@ export const meterPlugin = definePlugin({
           inject: (): MeterHeaderActionsInject => ({
             hooks: {
               location: router.current,
-              meter: controller.query,
             },
             pluginId: METER_PLUGIN_ID,
-            refresh: () => controller.refresh(),
+            openSettings,
           }),
         },
         MeterHeaderActions

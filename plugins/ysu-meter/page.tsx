@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react"
-import { AirVent, RefreshCw, Search, X } from "lucide-react"
+import { useEffect, useRef } from "react"
+import { AirVent, SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
 import {
   isRouteActive,
@@ -18,11 +18,11 @@ import {
   CardTitle,
   cn,
   Empty,
+  EmptyContent,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
   GroupedList,
-  Input,
   Separator,
   SettingsSection,
   Skeleton,
@@ -41,7 +41,7 @@ export interface MeterPageInject {
     readonly session: ObservableSource<SessionAccountSnapshot>
     readonly meter: ObservableSource<MeterQuerySnapshot>
   }
-  readonly queryAccount: (account: string) => Promise<void>
+  readonly openSettings: () => void
   readonly refresh: () => Promise<void>
 }
 
@@ -56,10 +56,9 @@ export type MeterPageProps = DerivedComponentProps<
 export interface MeterHeaderActionsInject {
   readonly hooks: {
     readonly location: ObservableSource<RouteLocation>
-    readonly meter: ObservableSource<MeterQuerySnapshot>
   }
   readonly pluginId: string
-  readonly refresh: () => Promise<void>
+  readonly openSettings: () => void
 }
 
 type MeterHeaderActionsProps = DerivedComponentProps<
@@ -72,21 +71,20 @@ type MeterHeaderActionsProps = DerivedComponentProps<
 
 export const MeterHeaderActions: SlotComponent<MeterHeaderActionsProps> = (props) => {
   const location = props.useLocation()
-  const isLoading = props.useMeter((state) => state.isLoading)
-  const onPage = isRouteActive(location, "meter", props.pluginId)
-  if (!onPage) return null
+  const onIndex =
+    isRouteActive(location, "meter", props.pluginId) &&
+    (location.pageId === undefined || location.pageId === "index")
+  if (!onIndex) return null
 
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon-sm"
-      className="md:hidden"
-      onClick={() => void props.refresh()}
-      disabled={isLoading}
-      aria-label={props.t("meter.refresh")}
+      onClick={() => props.openSettings()}
+      aria-label={props.t("meter.settings")}
     >
-      <RefreshCw className={cn("size-4", isLoading && "animate-spin")} />
+      <SlidersHorizontal className="size-4" />
     </Button>
   )
 }
@@ -99,25 +97,15 @@ function formatFailure(failure: MeterQueryFailure, t: Translator<MeterDictionary
 }
 
 export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
-  const { t, useStore, actions, queryAccount, refresh } = props
+  const { t, useStore, openSettings, refresh } = props
   const storeHydrated = props.useStoreHydrated()
   const session = props.useSession()
   const meterState = props.useMeter()
 
   const selectedAccount = useStore((s) => s.selectedAccount)
-  const history = useStore((s) => s.history)
   const effectiveAccount = selectedAccount.trim() || session.username?.trim() || ""
 
-  const [draftAccount, setDraftAccount] = useState<string>(effectiveAccount)
-  const prevEffectiveRef = useRef<string>(effectiveAccount)
   const lastToastSeqRef = useRef<number>(0)
-
-  useEffect(() => {
-    if (prevEffectiveRef.current !== effectiveAccount) {
-      prevEffectiveRef.current = effectiveAccount
-      setDraftAccount(effectiveAccount)
-    }
-  }, [effectiveAccount])
 
   useEffect(() => {
     if (meterState.refreshError && meterState.refreshErrorSeq > lastToastSeqRef.current) {
@@ -126,100 +114,14 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
     }
   }, [meterState.refreshError, meterState.refreshErrorSeq, t])
 
-  const handleSearch = (): void => {
-    const trimmed = draftAccount.trim()
-    if (!trimmed) return
-    void queryAccount(trimmed)
-  }
-
   const data = meterState.data
   const loading = meterState.isLoading
   const updatedAt = meterState.updatedAt !== null ? new Date(meterState.updatedAt) : null
   const errorText = meterState.error ? formatFailure(meterState.error, t) : null
 
-  const selectorBar = (
-    <div className="flex flex-col gap-2.5" data-meter-account-bar="">
-      <div className="flex items-center gap-2">
-        <Input
-          name="meter-account"
-          value={draftAccount}
-          onChange={(event) => setDraftAccount(event.target.value)}
-          placeholder={t("meter.accountPlaceholder")}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              handleSearch()
-            }
-          }}
-        />
-        <Button
-          type="button"
-          onClick={handleSearch}
-          disabled={loading || draftAccount.trim().length === 0}
-        >
-          <Search data-icon="inline-start" className="size-4" />
-          {t("meter.queryButton")}
-        </Button>
-        {effectiveAccount ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="hidden md:inline-flex"
-            onClick={() => void refresh()}
-            disabled={loading}
-            aria-label={t("meter.refresh")}
-          >
-            <RefreshCw className={cn("size-4", loading && "animate-spin")} />
-          </Button>
-        ) : null}
-      </div>
-
-      {history.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" data-meter-history="">
-          <span className="text-xs text-muted-foreground">{t("meter.historyLabel")}:</span>
-          {history.map((item) => {
-            const isActive = item.account === effectiveAccount
-            const displayLabel = item.roomFullName || item.account
-            return (
-              <span
-                key={item.account}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors",
-                  isActive
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.03)] ring-1 ring-foreground/[0.06] dark:shadow-none dark:ring-foreground/10"
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftAccount(item.account)
-                    void queryAccount(item.account)
-                  }}
-                  className="max-w-48 truncate"
-                >
-                  {displayLabel}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("meter.removeHistory", { name: displayLabel })}
-                  onClick={() => actions.removeRoom(item.account)}
-                  className="rounded-full p-0.5 opacity-75 hover:opacity-100"
-                >
-                  <X className="size-3" />
-                </button>
-              </span>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-
   if (!storeHydrated || (!effectiveAccount && !session.hasHydrated)) {
     return (
       <div className="flex flex-col gap-4">
-        {selectorBar}
         <Skeleton className="h-44 w-full" />
         <Skeleton className="h-40 w-full" />
         <Skeleton className="h-28 w-full" />
@@ -230,7 +132,6 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
   if (!effectiveAccount) {
     return (
       <div className="flex flex-col gap-4">
-        {selectorBar}
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -238,6 +139,11 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
             </EmptyMedia>
             <EmptyTitle>{t("meter.noAccount")}</EmptyTitle>
           </EmptyHeader>
+          <EmptyContent>
+            <Button type="button" onClick={openSettings}>
+              {t("meter.goSettings")}
+            </Button>
+          </EmptyContent>
         </Empty>
       </div>
     )
@@ -246,7 +152,6 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
   if (!data && loading) {
     return (
       <div className="flex flex-col gap-4">
-        {selectorBar}
         <Skeleton className="h-44 w-full" />
         <Skeleton className="h-40 w-full" />
         <Skeleton className="h-28 w-full" />
@@ -257,7 +162,6 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
   if (!data) {
     return (
       <div className="flex flex-col gap-4">
-        {selectorBar}
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -265,9 +169,14 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
             </EmptyMedia>
             <EmptyTitle>{errorText ?? t("meter.notBound")}</EmptyTitle>
           </EmptyHeader>
-          <Button variant="outline" onClick={() => void refresh()} disabled={loading}>
-            {t("meter.retry")}
-          </Button>
+          <EmptyContent className="flex-row justify-center gap-2">
+            <Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading}>
+              {t("meter.retry")}
+            </Button>
+            <Button type="button" onClick={openSettings}>
+              {t("meter.goSettings")}
+            </Button>
+          </EmptyContent>
         </Empty>
       </div>
     )
@@ -285,7 +194,6 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
   if (meters.length === 0) {
     return (
       <div className="flex flex-col gap-4">
-        {selectorBar}
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -293,6 +201,11 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
             </EmptyMedia>
             <EmptyTitle>{t("meter.notBound")}</EmptyTitle>
           </EmptyHeader>
+          <EmptyContent>
+            <Button type="button" onClick={openSettings}>
+              {t("meter.goSettings")}
+            </Button>
+          </EmptyContent>
         </Empty>
       </div>
     )
@@ -300,8 +213,6 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
 
   return (
     <div className="flex flex-col gap-4" data-meter-page="">
-      {selectorBar}
-
       {updatedAt ? (
         <div className="hidden items-center justify-end sm:flex">
           <span className="text-xs text-muted-foreground">

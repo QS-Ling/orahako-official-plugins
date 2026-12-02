@@ -214,6 +214,7 @@ describe("MeterClient 17wanxiao protocol contract", () => {
 
     const data = await fetchMeterData("20260001", http)
     expect(data.room.roomverify).toBe("rv-302")
+    expect(data.rooms).toEqual([data.room])
     expect(data.overview?.meters[0]).toMatchObject({
       deviceName: "空调表",
       remaining: 42.5,
@@ -225,5 +226,102 @@ describe("MeterClient 17wanxiao protocol contract", () => {
     expect(data.recharges).toEqual([
       { time: "2026-11-01 09:00", name: "微信购电", amount: 100, fare: 52 },
     ])
+  })
+
+  it("getRooms & fetchMeterData: parses multi-room roomlist responses and honors preferredRoomverify", async () => {
+    const requestedRoomverifies: string[] = []
+    sendMock.mockImplementation(async (req) => {
+      const form = new URLSearchParams(String(req.body))
+      const method = form.get("method")
+      const outer: Record<string, unknown> = JSON.parse(
+        new TextDecoder().decode(
+          aes128EcbDecrypt(
+            deriveKey(form.get("timestamp")!, form.get("randomStr")!),
+            base64ToBytes(form.get("encryptData")!)
+          )
+        )
+      )
+      const inner: Record<string, unknown> = JSON.parse(String(outer.param))
+      if (typeof inner.roomverify === "string") {
+        requestedRoomverifies.push(inner.roomverify)
+      }
+
+      if (method === "getbindroom") {
+        return encryptedResponse({
+          code_: 0,
+          body: JSON.stringify({
+            result: "0",
+            existflag: "2",
+            roomlist: [
+              {
+                account_num: "1041368135",
+                roomfullname: "燕山大学西校区_三组团B座_1层_135房间",
+                roomverify: "104-13--68-135",
+              },
+              {
+                account_num: "1041369240",
+                roomfullname: "燕山大学西校区_三组团B座_2层_240房间",
+                roomverify: "104-13--69-240",
+              },
+            ],
+          }),
+        })
+      }
+      if (method === "h5_getstuindexpage") {
+        return encryptedResponse({
+          code_: 0,
+          body: JSON.stringify({
+            result: "0",
+            roomfullname:
+              inner.roomverify === "104-13--69-240" ? "三组团B座-240房间" : "三组团B座-135房间",
+            roomnum: inner.roomverify === "104-13--69-240" ? "240" : "135",
+            modlist: [
+              {
+                devicename: "电表",
+                odd: inner.roomverify === "104-13--69-240" ? "17.65" : "91.28",
+                todayuse: "0",
+                price: "0.52",
+                monthuselist: [],
+                linestatus: [],
+              },
+            ],
+          }),
+        })
+      }
+      if (method === "gettimeusedetail") {
+        return encryptedResponse({
+          code_: 0,
+          body: JSON.stringify({ result: "0", dayuselist: [] }),
+        })
+      }
+      return encryptedResponse({
+        code_: 0,
+        body: JSON.stringify({ result: "0", list: [] }),
+      })
+    })
+
+    const rooms = await new MeterClient("202411100153", http).getRooms()
+    expect(rooms).toEqual([
+      {
+        roomFullName: "燕山大学西校区_三组团B座_1层_135房间",
+        roomverify: "104-13--68-135",
+        accountNum: "1041368135",
+      },
+      {
+        roomFullName: "燕山大学西校区_三组团B座_2层_240房间",
+        roomverify: "104-13--69-240",
+        accountNum: "1041369240",
+      },
+    ])
+
+    const second = await fetchMeterData("202411100153", http, "104-13--69-240")
+    expect(second.room.roomverify).toBe("104-13--69-240")
+    expect(second.rooms).toHaveLength(2)
+    expect(second.overview?.meters[0]?.remaining).toBe(17.65)
+    expect(requestedRoomverifies).toEqual(["104-13--69-240", "104-13--69-240", "104-13--69-240"])
+
+    const fallback = await fetchMeterData("202411100153", http, "stale-rv")
+    expect(fallback.room.roomverify).toBe("104-13--68-135")
+    expect(fallback.overview?.meters[0]?.remaining).toBe(91.28)
   })
 })

@@ -1,5 +1,12 @@
 import { createObservableSource, defineStore, type ObservableSource } from "@orahako/sdk"
-import { fetchMeterData, MeterError, type MeterData, type MeterHttp } from "./client"
+import {
+  fetchMeterData,
+  fetchRoomMeterData,
+  MeterError,
+  type MeterData,
+  type MeterHttp,
+} from "./client"
+import type { MeterRoom } from "./types"
 
 const MAX_ROOM_HISTORY = 10
 
@@ -13,12 +20,14 @@ export interface MeterRoomHistoryItem {
 
 export interface MeterRoomStoreState {
   readonly selectedAccount: string
+  readonly selectedRoomverify: string
   readonly history: readonly MeterRoomHistoryItem[]
 }
 
 export const meterRoomStore = defineStore({
   init: (): MeterRoomStoreState => ({
     selectedAccount: "",
+    selectedRoomverify: "",
     history: [],
   }),
   persist: {
@@ -27,35 +36,59 @@ export const meterRoomStore = defineStore({
     version: 1,
   },
   actions: {
-    selectAccount(ctx, account: string) {
-      const trimmed = account.trim()
-      ctx.set((prev) =>
-        prev.selectedAccount === trimmed ? prev : { ...prev, selectedAccount: trimmed }
-      )
+    selectAccount(ctx, account: string, roomverify = "") {
+      const trimmedAccount = account.trim()
+      const trimmedRoom = roomverify.trim()
+      ctx.set((prev) => {
+        const prevRoom = (prev.selectedRoomverify ?? "").trim()
+        if (prev.selectedAccount === trimmedAccount && prevRoom === trimmedRoom) {
+          return prev
+        }
+        return {
+          ...prev,
+          selectedAccount: trimmedAccount,
+          selectedRoomverify: trimmedRoom,
+        }
+      })
     },
     saveRoom(ctx, item: MeterRoomHistoryItem) {
       const trimmedAccount = item.account.trim()
       if (!trimmedAccount) return
+      const trimmedRoomverify = item.roomverify.trim()
       const normalized: MeterRoomHistoryItem = {
         ...item,
         account: trimmedAccount,
+        roomverify: trimmedRoomverify,
       }
       ctx.set((prev) => {
-        const filtered = prev.history.filter((entry) => entry.account !== trimmedAccount)
+        const filtered = prev.history.filter((entry) => {
+          if (entry.account !== trimmedAccount) return true
+          if (!trimmedRoomverify || !entry.roomverify) return false
+          return entry.roomverify !== trimmedRoomverify
+        })
         return {
           selectedAccount: trimmedAccount,
+          selectedRoomverify: trimmedRoomverify,
           history: [normalized, ...filtered].slice(0, MAX_ROOM_HISTORY),
         }
       })
     },
-    removeRoom(ctx, account: string) {
-      const trimmed = account.trim()
+    removeRoom(ctx, account: string, roomverify?: string) {
+      const trimmedAccount = account.trim()
+      const trimmedRoom = roomverify?.trim() ?? ""
       ctx.set((prev) => {
-        const nextHistory = prev.history.filter((entry) => entry.account !== trimmed)
-        const nextSelected =
-          prev.selectedAccount === trimmed ? (nextHistory[0]?.account ?? "") : prev.selectedAccount
+        const nextHistory = prev.history.filter((entry) => {
+          if (entry.account !== trimmedAccount) return true
+          if (!trimmedRoom) return false
+          return entry.roomverify !== trimmedRoom
+        })
+        const prevRoom = (prev.selectedRoomverify ?? "").trim()
+        const removedCurrent =
+          prev.selectedAccount === trimmedAccount && (!trimmedRoom || prevRoom === trimmedRoom)
+        const fallback = nextHistory[0]
         return {
-          selectedAccount: nextSelected,
+          selectedAccount: removedCurrent ? (fallback?.account ?? "") : prev.selectedAccount,
+          selectedRoomverify: removedCurrent ? (fallback?.roomverify ?? "") : prevRoom,
           history: nextHistory,
         }
       })
@@ -63,6 +96,7 @@ export const meterRoomStore = defineStore({
     clearHistory(ctx) {
       ctx.set({
         selectedAccount: "",
+        selectedRoomverify: "",
         history: [],
       })
     },
@@ -121,7 +155,8 @@ export interface MeterControllerOptions {
 export interface MeterController {
   readonly query: ObservableSource<MeterQuerySnapshot>
   resolveEffectiveAccount(): string
-  queryAccount(account: string): Promise<void>
+  queryAccount(account: string, roomverify?: string): Promise<void>
+  selectRoom(roomverify: string): Promise<void>
   refresh(): Promise<void>
   dispose(): void
 }
@@ -134,6 +169,7 @@ export function createMeterController(options: MeterControllerOptions): MeterCon
   let requestSeq = 0
   let errorSeq = 0
   let activeAccount: string | null = null
+  let activeRoomverify = ""
 
   const resolveEffectiveAccount = (): string => {
     const selected = roomStore.source.getSnapshot().selectedAccount.trim()
@@ -142,11 +178,24 @@ export function createMeterController(options: MeterControllerOptions): MeterCon
     return fallback
   }
 
-  const runFetch = async (targetAccount: string, retainExistingData: boolean): Promise<void> => {
+  const resolvePreferredRoomverify = (account: string): string => {
+    const snap = roomStore.source.getSnapshot()
+    if (snap.selectedAccount.trim() !== account) return ""
+    return (snap.selectedRoomverify ?? "").trim()
+  }
+
+  const runFetch = async (
+    targetAccount: string,
+    preferredRoomverify: string,
+    retainExistingData: boolean,
+    knownRoom?: { readonly room: MeterRoom; readonly rooms: readonly MeterRoom[] }
+  ): Promise<void> => {
     const trimmed = targetAccount.trim()
+    const trimmedRoom = preferredRoomverify.trim()
     if (disposed || !trimmed) {
       if (!trimmed && !disposed) {
         activeAccount = null
+        activeRoomverify = ""
         requestSeq += 1
         querySource.set(INITIAL_QUERY_SNAPSHOT)
       }
@@ -155,6 +204,7 @@ export function createMeterController(options: MeterControllerOptions): MeterCon
 
     const seq = ++requestSeq
     activeAccount = trimmed
+    activeRoomverify = trimmedRoom
     const previous = querySource.getSnapshot()
     const keepData = retainExistingData && previous.account === trimmed && previous.data !== null
 
@@ -169,9 +219,13 @@ export function createMeterController(options: MeterControllerOptions): MeterCon
     })
 
     try {
-      const data = await fetchMeterData(trimmed, http)
+      const data = knownRoom
+        ? await fetchRoomMeterData(trimmed, http, knownRoom.room, knownRoom.rooms)
+        : await fetchMeterData(trimmed, http, trimmedRoom || undefined)
       if (disposed || seq !== requestSeq) return
       const timestamp = now()
+      activeAccount = trimmed
+      activeRoomverify = data.room.roomverify
       roomStore.actions.saveRoom({
         account: trimmed,
         roomFullName: data.overview?.roomFullName || data.room.roomFullName,
@@ -231,13 +285,15 @@ export function createMeterController(options: MeterControllerOptions): MeterCon
     if (!nextAccount) {
       if (activeAccount !== null) {
         activeAccount = null
+        activeRoomverify = ""
         requestSeq += 1
         querySource.set(INITIAL_QUERY_SNAPSHOT)
       }
       return
     }
-    if (nextAccount !== activeAccount) {
-      void runFetch(nextAccount, false)
+    const nextRoom = resolvePreferredRoomverify(nextAccount)
+    if (nextAccount !== activeAccount || (nextRoom && nextRoom !== activeRoomverify)) {
+      void runFetch(nextAccount, nextRoom, nextAccount === activeAccount)
     }
   }
 
@@ -252,16 +308,52 @@ export function createMeterController(options: MeterControllerOptions): MeterCon
       subscribe: querySource.subscribe,
     },
     resolveEffectiveAccount,
-    async queryAccount(account: string): Promise<void> {
+    async queryAccount(account: string, roomverify?: string): Promise<void> {
       const trimmed = account.trim()
       if (!trimmed || disposed) return
-      roomStore.actions.selectAccount(trimmed)
-      await runFetch(trimmed, false)
+      const nextRoom =
+        roomverify !== undefined
+          ? roomverify.trim()
+          : trimmed === activeAccount
+            ? activeRoomverify
+            : ""
+      activeAccount = trimmed
+      activeRoomverify = nextRoom
+      roomStore.actions.selectAccount(trimmed, nextRoom)
+      await runFetch(trimmed, nextRoom, false)
+    },
+    async selectRoom(roomverify: string): Promise<void> {
+      const targetAccount = resolveEffectiveAccount()
+      const trimmedRoom = roomverify.trim()
+      if (!targetAccount || !trimmedRoom || disposed) return
+      const previous = querySource.getSnapshot()
+      if (
+        previous.account === targetAccount &&
+        previous.data?.room.roomverify === trimmedRoom &&
+        !previous.isLoading
+      ) {
+        return
+      }
+      activeAccount = targetAccount
+      activeRoomverify = trimmedRoom
+      roomStore.actions.selectAccount(targetAccount, trimmedRoom)
+      const cachedRooms = previous.account === targetAccount ? previous.data?.rooms : undefined
+      const targetRoom = cachedRooms?.find((room) => room.roomverify === trimmedRoom)
+      await runFetch(
+        targetAccount,
+        trimmedRoom,
+        true,
+        targetRoom && cachedRooms ? { room: targetRoom, rooms: cachedRooms } : undefined
+      )
     },
     async refresh(): Promise<void> {
       const target = resolveEffectiveAccount()
       if (!target || disposed) return
-      await runFetch(target, true)
+      const preferredRoom =
+        querySource.getSnapshot().account === target
+          ? (querySource.getSnapshot().data?.room.roomverify ?? resolvePreferredRoomverify(target))
+          : resolvePreferredRoomverify(target)
+      await runFetch(target, preferredRoom, true)
     },
     dispose(): void {
       if (disposed) return

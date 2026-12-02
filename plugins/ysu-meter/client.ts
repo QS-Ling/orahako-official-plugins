@@ -16,7 +16,7 @@ import {
   toDayUseList,
   toMeterOverview,
   toRechargeRecords,
-  toRoomBind,
+  toRoomList,
   type DayUse,
   type MeterOverview,
   type MeterRoom,
@@ -128,9 +128,15 @@ export class MeterClient {
     return JSON.parse(String(plain.body ?? "{}"))
   }
 
-  /** Resolves the bound room (`roomverify`) for `this.account`. */
+  /** Resolves all bound rooms (`roomverify`) for `this.account`. */
+  async getRooms(): Promise<MeterRoom[]> {
+    return toRoomList(await this.call("getbindroom", { account: this.account }))
+  }
+
+  /** Resolves the first bound room (`roomverify`) for `this.account`. */
   async getRoom(): Promise<MeterRoom | null> {
-    return toRoomBind(await this.call("getbindroom", { account: this.account }))
+    const rooms = await this.getRooms()
+    return rooms[0] ?? null
   }
 
   async getOverview(roomverify: string): Promise<MeterOverview | null> {
@@ -167,6 +173,7 @@ export class MeterClient {
 
 export interface MeterData {
   readonly room: MeterRoom
+  readonly rooms: readonly MeterRoom[]
   readonly overview: MeterOverview | null
   readonly daily: readonly DayUse[]
   readonly recharges: readonly RechargeRecord[]
@@ -176,21 +183,43 @@ export function createMeterClient(account: string, http: MeterHttp): MeterClient
   return new MeterClient(account, http)
 }
 
-/** Fetches room binding first, then overview, 30-day daily usage, and recharge records in parallel. */
-export async function fetchMeterData(account: string, http: MeterHttp): Promise<MeterData> {
-  const client = createMeterClient(account, http)
-  const room = await client.getRoom()
-  if (!room) {
-    throw new MeterError(1, "NOT_BOUND")
-  }
+function recentDateRange(): { startDate: string; endDate: string } {
   const end = new Date()
   const start = new Date(end.getTime() - 29 * 24 * 3600 * 1000)
   const fmt = (date: Date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+  return { startDate: fmt(start), endDate: fmt(end) }
+}
+
+/** Fetches overview, 30-day daily usage, and recharge records for a known bound room. */
+export async function fetchRoomMeterData(
+  account: string,
+  http: MeterHttp,
+  room: MeterRoom,
+  rooms: readonly MeterRoom[] = [room]
+): Promise<MeterData> {
+  const client = createMeterClient(account, http)
+  const { startDate, endDate } = recentDateRange()
   const [overview, daily, recharges] = await Promise.all([
     client.getOverview(room.roomverify),
-    client.getDailyUse(room.roomverify, fmt(start), fmt(end)),
+    client.getDailyUse(room.roomverify, startDate, endDate),
     client.getRecharges(room.roomverify),
   ])
-  return { room, overview, daily, recharges }
+  return { room, rooms, overview, daily, recharges }
+}
+
+/** Fetches room bindings first, then overview, 30-day daily usage, and recharge records in parallel. */
+export async function fetchMeterData(
+  account: string,
+  http: MeterHttp,
+  preferredRoomverify?: string
+): Promise<MeterData> {
+  const client = createMeterClient(account, http)
+  const rooms = await client.getRooms()
+  if (rooms.length === 0) {
+    throw new MeterError(1, "NOT_BOUND")
+  }
+  const preferred = preferredRoomverify?.trim()
+  const room = (preferred ? rooms.find((item) => item.roomverify === preferred) : undefined) ?? rooms[0]!
+  return fetchRoomMeterData(account, http, room, rooms)
 }

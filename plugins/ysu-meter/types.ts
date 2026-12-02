@@ -33,16 +33,42 @@ export interface MeterRoom {
   readonly accountNum: string
 }
 
-export function toRoomBind(body: unknown): MeterRoom | null {
-  const data = asRecord(body)
-  if (rawStr(data.result) !== "0") return null
-  const roomverify = rawStr(data.roomverify)
+function mapRoomEntry(entry: Record<string, unknown>): MeterRoom | null {
+  const roomverify = rawStr(entry.roomverify)
   if (!roomverify) return null
   return {
-    roomFullName: rawStr(data.roomfullname),
+    roomFullName: rawStr(entry.roomfullname),
     roomverify,
-    accountNum: rawStr(data.account_num),
+    accountNum: rawStr(entry.account_num),
   }
+}
+
+/**
+ * Parses `getbindroom` response into all bound rooms.
+ * Single-room accounts return top-level `roomverify`/`roomfullname`/`account_num`,
+ * whereas multi-room accounts (`existflag: "2"`) return a `roomlist` array.
+ */
+export function toRoomList(body: unknown): MeterRoom[] {
+  const data = asRecord(body)
+  if (rawStr(data.result) !== "0") return []
+
+  const seen = new Set<string>()
+  const rooms: MeterRoom[] = []
+  for (const item of asList(data.roomlist)) {
+    const room = mapRoomEntry(item)
+    if (room && !seen.has(room.roomverify)) {
+      seen.add(room.roomverify)
+      rooms.push(room)
+    }
+  }
+  if (rooms.length > 0) return rooms
+
+  const single = mapRoomEntry(data)
+  return single ? [single] : []
+}
+
+export function toRoomBind(body: unknown): MeterRoom | null {
+  return toRoomList(body)[0] ?? null
 }
 
 /** `h5_getstuindexpage`: each element in `modlist` represents one meter circuit. */
