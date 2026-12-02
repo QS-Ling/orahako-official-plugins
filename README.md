@@ -1,6 +1,6 @@
-# Orahako Official Plugins
+# Orahako Plugins
 
-Source, tests, and packaging for developer-maintained Orahako plugins. All
+Source, tests, and packaging for Orahako plugins. All
 plugins target **API v1** and restart their release lines at **1.0.0**.
 
 The public marketplace is served from

@@ -1,9 +1,9 @@
 {
-  "name": "@orahako/official-plugins",
+  "name": "@orahako/plugins",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Source, tests, and packaging for Orahako official plugins.",
+  "description": "Source, tests, and packaging for Orahako community plugins.",
   "packageManager": "pnpm@12.14.0+sha512.c18ba6d87993d3d164cb5e8948f32b2c06ee854487e06cd8d86781342fb3e5bb4634367034711e86802baa9c37bea906ce1929ad08d70884c97d801df13389a6",
   "engines": {
     "node": ">=24"
