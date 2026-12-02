@@ -39,3 +39,4 @@ pnpm run build:plugin <name>   # 仅打包单个插件（如 skbird、ysu-librar
 - 只暂存自己改动的文件，不要把未完成的实验插件或无关改动混进提交。
 - 提交前必须通过 `pnpm run test` 与受影响插件的 `pnpm run build:plugin <name>`。
 - 禁止提交 `artifacts/` 打包产物。
+- **批量打发布 tag 时，单次 `git push` 不得超过 3 个 tag**（GitHub Actions 限制：单次推送超过 3 个 tag 时不会触发任何 `on: push` workflow）；建议逐个推送，若已一次推送多个导致未触发，可用 `gh workflow run release-plugin.yml --ref <tag> -f tag=<tag>` 补触发。

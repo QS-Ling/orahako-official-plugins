@@ -88,6 +88,8 @@ git tag orahako.skbird@1.0.1
 git push origin orahako.skbird@1.0.1
 ```
 
+> **Note:** GitHub Actions does not trigger `on: push` workflows if more than 3 tags are pushed in a single `git push` command. Push release tags one by one (or at most 3 at a time); if a batch push was skipped, dispatch manually with `gh workflow run release-plugin.yml --ref <tag> -f tag=<tag>`.
+
 The tag workflow checks that the version is absent from the public registry,
 runs tests, builds the tagged plugin, creates a GitHub Release containing the
 ZIP and SHA-256, and dispatches `ingest-plugin.yml` in `orahako-plugin-registry`
