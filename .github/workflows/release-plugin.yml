@@ -2,7 +2,7 @@ name: Release Plugin
 
 # Tags are <plugin-id>@<version> and must exactly match one plugin manifest.
 # Releases preserve the build and checksum, then dispatch a `plugin-release`
-# event to Youwenqwq/orahako-plugin-registry to open a reviewed ingest PR.
+# event to orahako-community/plugin-registry to open a reviewed ingest PR.
 on:
   push:
     tags:
@@ -91,7 +91,7 @@ jobs:
           Release for \`${PLUGIN_ID}\` ${VERSION}, API v1.
 
           Marketplace distribution is reviewed in
-          https://github.com/Youwenqwq/orahako-plugin-registry and served through GitHub Raw.
+          https://github.com/orahako-community/plugin-registry and served through GitHub Raw.
 
           SHA-256: \`${SHA256}\`
           EOF
@@ -108,7 +108,7 @@ jobs:
               --notes-file release-notes.md
           fi
 
-      - name: Dispatch ingest PR in orahako-plugin-registry
+      - name: Dispatch ingest PR in orahako-community/plugin-registry
         env:
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_DISPATCH_TOKEN }}
           PLUGIN_ID: ${{ steps.release.outputs.plugin_id }}
@@ -122,7 +122,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$REGISTRY_TOKEN" ]; then
-            echo "::notice::REGISTRY_DISPATCH_TOKEN is not configured; skipped automatic PR dispatch to Youwenqwq/orahako-plugin-registry."
+            echo "::notice::REGISTRY_DISPATCH_TOKEN is not configured; skipped automatic PR dispatch to orahako-community/plugin-registry."
             exit 0
           fi
 
@@ -146,5 +146,5 @@ jobs:
           GH_TOKEN="$REGISTRY_TOKEN" gh api \
             --method POST \
             -H "Accept: application/vnd.github+json" \
-            repos/Youwenqwq/orahako-plugin-registry/dispatches \
+            repos/orahako-community/plugin-registry/dispatches \
             --input - <<< "$PAYLOAD"

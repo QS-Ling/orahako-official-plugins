@@ -1,6 +1,6 @@
-# AGENTS.md — Orahako Official Plugins
+# AGENTS.md — Orahako Plugins
 
-本仓库维护酸橙盒（Orahako）官方外部 API v1 插件源码、测试与打包脚本。
+本仓库维护酸橙盒（Orahako）外部 API v1 插件源码、测试与打包脚本。
 
 ## 动手前必读
 

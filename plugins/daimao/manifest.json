@@ -11,5 +11,5 @@
   "providerIndependent": true,
   "description": "在页面全局展示《怪物猎人》呆猫 Live2D 桌宠，支持点击互动、滚轮/双指缩放、拖拽定位、待机动画与键鼠模式。",
   "author": "Orahako",
-  "homepage": "https://github.com/Youwenqwq/orahako-official-plugins/tree/main/plugins/daimao"
+  "homepage": "https://github.com/Youwenqwq/orahako-plugins/tree/main/plugins/daimao"
 }
