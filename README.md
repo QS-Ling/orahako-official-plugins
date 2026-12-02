@@ -4,7 +4,7 @@ Source, tests, and packaging for Orahako plugins. All
 plugins target **API v1** and restart their release lines at **1.0.0**.
 
 The public marketplace is served from
-[`Youwenqwq/orahako-plugin-registry`](https://github.com/Youwenqwq/orahako-plugin-registry)
+[`orahako-community/plugin-registry`](https://github.com/orahako-community/plugin-registry)
 through GitHub Raw. This repository does not serve the marketplace index and
 GitHub Release asset URLs are not used as `zipUrl`: browser downloads require
 the CORS contract provided by GitHub Raw.
@@ -74,10 +74,10 @@ and prints its exact size and SHA-256.
 
 ## Publishing
 
-> **Never commit directly to `Youwenqwq/orahako-plugin-registry`'s `main` branch.**
+> **Never commit directly to `orahako-community/plugin-registry`'s `main` branch.**
 > All releases must go through tags in this repository so `release-plugin.yml`
 > can publish an immutable GitHub Release and automatically open a reviewed
-> ingest Pull Request in `orahako-plugin-registry`.
+> ingest Pull Request in `orahako-community/plugin-registry`.
 
 Tags in this repository use `<plugin-id>@<version>` and must exactly match one
 manifest:
@@ -92,7 +92,7 @@ git push origin orahako.skbird@1.0.1
 
 The tag workflow checks that the version is absent from the public registry,
 runs tests, builds the tagged plugin, creates a GitHub Release containing the
-ZIP and SHA-256, and dispatches `ingest-plugin.yml` in `orahako-plugin-registry`
+ZIP and SHA-256, and dispatches `ingest-plugin.yml` in `orahako-community/plugin-registry`
 to open a Pull Request. After review and merge, clients receive the new index
 and ZIPs via jsDelivr (with automatic fallback to GitHub Raw).
 
