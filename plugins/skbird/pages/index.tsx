@@ -666,21 +666,8 @@ export const SkbirdIndexPage: SlotComponent<SkbirdIndexPageProps> = (props) => {
           </Button>
         </form>
 
-        {/* 桌面功能入口；移动端消息与我的位于底栏，设置位于顶栏 */}
+        {/* 桌面功能入口；移动端消息与我的位于底栏，设置位于顶栏；页面级刷新由宿主 pullRefresh 统一提供 */}
         <div className="flex items-center gap-0.5 max-sm:hidden">
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            disabled={loading}
-            aria-label={t("skbird.refresh")}
-            onClick={() => {
-              void fetchPage(false)
-              void refreshUnread()
-            }}
-          >
-            <RefreshCw className={cn("size-4", loading && "animate-spin")} />
-          </Button>
           <Button
             asChild
             size="icon"

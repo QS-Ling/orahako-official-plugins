@@ -123,7 +123,7 @@ export default definePlugin({
         requiresProvider: false,
         dictionary: skbirdDictionary,
         store: configStore,
-        ...({ pullRefresh: { onRefresh: () => indexRefresh.trigger() } } as Record<string, unknown>),
+        pullRefresh: { onRefresh: () => indexRefresh.trigger() },
         inject: (): SkbirdIndexInject => ({
           hooks: {
             hydrated: configStore.hydrated,
@@ -151,7 +151,7 @@ export default definePlugin({
         requiresProvider: false,
         dictionary: skbirdDictionary,
         store: configStore,
-        ...({ pullRefresh: { onRefresh: () => threadRefresh.trigger() } } as Record<string, unknown>),
+        pullRefresh: { onRefresh: () => threadRefresh.trigger() },
         inject: (): SkbirdThreadInject => ({
           hooks: {
             hydrated: configStore.hydrated,
@@ -180,10 +180,7 @@ export default definePlugin({
         requiresProvider: false,
         dictionary: skbirdDictionary,
         store: configStore,
-        ...({ pullRefresh: { onRefresh: () => messagesRefresh.trigger() } } as Record<
-          string,
-          unknown
-        >),
+        pullRefresh: { onRefresh: () => messagesRefresh.trigger() },
         inject: (): SkbirdMessagesInject => ({
           hooks: {
             hydrated: configStore.hydrated,
@@ -206,7 +203,7 @@ export default definePlugin({
         requiresProvider: false,
         dictionary: skbirdDictionary,
         store: configStore,
-        ...({ pullRefresh: { onRefresh: () => meRefresh.trigger() } } as Record<string, unknown>),
+        pullRefresh: { onRefresh: () => meRefresh.trigger() },
         inject: (): SkbirdMeInject => ({
           hooks: {
             hydrated: configStore.hydrated,

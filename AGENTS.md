@@ -28,7 +28,7 @@ pnpm run build:plugin <name>   # 仅打包单个插件（如 skbird、ysu-librar
    - 写法为 `ctx.slots.inject("slot.name", () => { ctx.slots.register(...) })`，不要假设回调会传入 `slotCtx`。
 4. **UI 与壳层适配**（详见主仓 `docs/UI_GUIDELINES.md`）：
    - 常规表面走语义 Token，避免写死 `bg-white` / `text-black` 与“卡片套卡片”。
-   - 优先使用 `ResponsiveSelect`、`ResponsiveModal`、`GroupedList`，页面级刷新收口到顶栏操作槽 `shell.header.actions`。
+   - 优先使用 `ResponsiveSelect`、`ResponsiveModal`、`GroupedList`，页面级刷新通过 `ui.registerPage({ pullRefresh })` 声明，由宿主 Shell 按端形态统一呈现（移动端下拉 / 桌面端顶栏；手势冲突页可设 `gesture: false`）。
    - 全屏视图与底部浮层需使用 `--safe-area-inset-top` / `--safe-area-inset-bottom` / `--mobile-bottom-nav-height` 避让 Android 状态栏与底部导航栏。
    - 总览挂件默认只做状态速览与轻跳转；React Hooks 均须写在 early `return` 之前。
 5. **触感克制**：

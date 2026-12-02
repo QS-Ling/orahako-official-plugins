@@ -38,9 +38,10 @@ export const LibrarySeatHeaderAction: SlotComponent<LibrarySeatHeaderActionProps
 
   const onPluginPage =
     location.pluginId === pluginId || location.route === "library-seat"
-  if (!onPluginPage) return null
-
   const activePageId = location.pageId ?? "index"
+  // Only the full-height seat map (`index`) lacks pull-to-refresh due to map gesture conflicts;
+  // `rooms` and `mine` declare `pullRefresh` and use the host's unified refresh UI.
+  if (!onPluginPage || activePageId !== "index") return null
 
   return (
     <Button
